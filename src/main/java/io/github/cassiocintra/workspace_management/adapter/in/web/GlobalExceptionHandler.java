@@ -1,11 +1,11 @@
 package io.github.cassiocintra.workspace_management.adapter.in.web;
 
+import io.github.cassiocintra.workspace_management.domain.exception.InviteNotPendingException;
+import io.github.cassiocintra.workspace_management.domain.exception.InviteNotFoundException;
 import io.github.cassiocintra.workspace_management.adapter.in.web.response.ErrorResponse;
-import io.github.cassiocintra.workspace_management.domain.exception.ApiTokenAlreadyRevokedException;
 import io.github.cassiocintra.workspace_management.domain.exception.InviteEmailMismatchException;
 import io.github.cassiocintra.workspace_management.domain.exception.InviteExpiredException;
 import io.github.cassiocintra.workspace_management.domain.exception.InviteTokenNotFoundException;
-import io.github.cassiocintra.workspace_management.domain.exception.ApiTokenNotFoundException;
 import io.github.cassiocintra.workspace_management.domain.exception.InviteAlreadyPendingException;
 import io.github.cassiocintra.workspace_management.domain.exception.MemberNotFoundException;
 import io.github.cassiocintra.workspace_management.domain.exception.WorkspaceNotFoundException;
@@ -23,28 +23,28 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    @ExceptionHandler(ApiTokenNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleApiTokenNotFound(ApiTokenNotFoundException ex, HttpServletRequest request) {
-        log.warn("API token not found [uri={}, message={}]", request.getRequestURI(), ex.getMessage());
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
-                .body(ErrorResponse.of(HttpStatus.NOT_FOUND, ex.getMessage(), request.getRequestURI()));
-    }
-
-    @ExceptionHandler(ApiTokenAlreadyRevokedException.class)
-    public ResponseEntity<ErrorResponse> handleApiTokenAlreadyRevoked(ApiTokenAlreadyRevokedException ex, HttpServletRequest request) {
-        log.warn("API token already revoked [uri={}, message={}]", request.getRequestURI(), ex.getMessage());
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(ErrorResponse.of(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI()));
-    }
-
     @ExceptionHandler(InviteTokenNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleInviteTokenNotFound(InviteTokenNotFoundException ex, HttpServletRequest request) {
         log.warn("Invite token not found [uri={}, message={}]", request.getRequestURI(), ex.getMessage());
         return ResponseEntity
                 .status(HttpStatus.NOT_FOUND)
                 .body(ErrorResponse.of(HttpStatus.NOT_FOUND, ex.getMessage(), request.getRequestURI()));
+    }
+
+    @ExceptionHandler(InviteNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleInviteNotFound(InviteNotFoundException ex, HttpServletRequest request) {
+        log.warn("Invite not found [uri={}, message={}]", request.getRequestURI(), ex.getMessage());
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(ErrorResponse.of(HttpStatus.NOT_FOUND, ex.getMessage(), request.getRequestURI()));
+    }
+
+    @ExceptionHandler(InviteNotPendingException.class)
+    public ResponseEntity<ErrorResponse> handleInviteNotPending(InviteNotPendingException ex, HttpServletRequest request) {
+        log.warn("Invite not pending [uri={}, message={}]", request.getRequestURI(), ex.getMessage());
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(ErrorResponse.of(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI()));
     }
 
     @ExceptionHandler(InviteExpiredException.class)

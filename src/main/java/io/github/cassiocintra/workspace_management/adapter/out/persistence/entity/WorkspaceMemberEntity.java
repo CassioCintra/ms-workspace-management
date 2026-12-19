@@ -1,5 +1,6 @@
 package io.github.cassiocintra.workspace_management.adapter.out.persistence.entity;
 
+import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceMembership;
 import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceMember;
 import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceRole;
 import jakarta.persistence.Column;
@@ -42,6 +43,9 @@ public class WorkspaceMemberEntity {
     @Column(name = "joined_at", nullable = false)
     private Instant joinedAt;
 
+    @Column(name = "last_accessed_at")
+    private Instant lastAccessedAt;
+
     public static WorkspaceMemberEntity from(UUID workspaceId, WorkspaceMember member) {
         return WorkspaceMemberEntity.builder()
                 .id(new WorkspaceMemberId(workspaceId, member.getUserId()))
@@ -49,6 +53,7 @@ public class WorkspaceMemberEntity {
                 .name(member.getName())
                 .role(member.getRole())
                 .joinedAt(member.getJoinedAt())
+                .lastAccessedAt(member.getLastAccessedAt())
                 .build();
     }
 
@@ -59,6 +64,15 @@ public class WorkspaceMemberEntity {
                 .name(name)
                 .role(role)
                 .joinedAt(joinedAt)
+                .lastAccessedAt(lastAccessedAt)
+                .build();
+    }
+
+    public WorkspaceMembership toMembership(WorkspaceEntity workspace) {
+        return WorkspaceMembership.builder()
+                .workspace(workspace.toDomain())
+                .role(role)
+                .lastAccessedAt(lastAccessedAt)
                 .build();
     }
 }

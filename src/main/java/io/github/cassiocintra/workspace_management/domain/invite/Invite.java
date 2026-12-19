@@ -20,9 +20,21 @@ public class Invite {
     private Instant createdAt;
 
     public Invite accept() {
+        return with(InviteStatus.ACCEPTED, expiresAt);
+    }
+
+    public Invite revoke() {
+        return with(InviteStatus.REVOKED, expiresAt);
+    }
+
+    public Invite renewUntil(Instant newExpiresAt) {
+        return with(status, newExpiresAt);
+    }
+
+    private Invite with(InviteStatus newStatus, Instant newExpiresAt) {
         return Invite.builder()
                 .id(id).email(email).role(role).token(token)
-                .expiresAt(expiresAt).status(InviteStatus.ACCEPTED)
+                .expiresAt(newExpiresAt).status(newStatus)
                 .createdAt(createdAt).build();
     }
 }

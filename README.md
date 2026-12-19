@@ -1,9 +1,9 @@
 # ms-workspace-management
 
-Microserviço responsável pela gestão de workspaces, RBAC, convites por e-mail e tokens de API do ecossistema **Switchboard**. Faz parte da **Fase 2** da plataforma (adaptado para ms-auth na **Fase 3.1**).
+Microserviço responsável pela gestão de workspaces, RBAC e convites por e-mail do ecossistema **Switchboard**. Faz parte da **Fase 2** da plataforma (adaptado para ms-auth na **Fase 3.1**).
 
 > **ms-auth gerencia:** autenticação (JWT, refresh token, sessão, login, logout, registro).
-> **Este serviço gerencia:** workspaces, papéis por workspace, convites por e-mail e tokens de API.
+> **Este serviço gerencia:** workspaces, papéis por workspace e convites por e-mail.
 
 ---
 
@@ -30,7 +30,6 @@ O serviço segue **arquitetura hexagonal** com pacotes organizados por feature d
 domain/
   workspace/    ← Workspace, WorkspaceMember, WorkspaceRole
   invite/       ← Invite, InviteStatus
-  token/        ← ApiToken
   exception/    ← exceções de domínio
 
 application/
@@ -43,7 +42,6 @@ adapter/
   in/web/
     workspace/  ← WorkspaceController, InviteController
     invite/     ← InviteAcceptController
-    token/      ← ApiTokenController
     config/     ← SecurityConfig
     filter/     ← TenantExtractorFilter, WorkspaceMembershipFilter, CorrelatorFilter
     request/    ← DTOs de entrada
@@ -52,7 +50,6 @@ adapter/
     persistence/
       workspace/ ← adapters e repositórios JPA de workspace
       invite/    ← adapters e repositórios JPA de invite
-      token/     ← adapters e repositórios JPA de token
       entity/    ← entidades JPA
     messaging/  ← produtores Kafka
     mail/       ← envio de e-mail via Resend/JavaMailSender
@@ -73,7 +70,7 @@ Todas as tabelas vivem no schema `public`. O isolamento por workspace é feito v
 
 | Schema   | Tabelas                                                                     |
 |----------|-----------------------------------------------------------------------------|
-| `public` | `workspaces`, `workspace_members`, `invites`, `api_tokens`, `invite_tokens` |
+| `public` | `workspaces`, `workspace_members`, `invites`, `invite_tokens` |
 
 ### Como o contexto de workspace funciona
 
@@ -119,51 +116,27 @@ Base path: `/users/v1`
 | `GET`    | `/workspaces/{id}/members`                  | Lista membros          | JWT         |
 | `PATCH`  | `/workspaces/{id}/members/{userId}/role`    | Altera papel do membro | JWT (admin) |
 | `DELETE` | `/workspaces/{id}/members/{userId}`         | Remove membro          | JWT (admin) |
+| `GET`    | `/me/workspaces`                            | Workspaces do usuário, do último acessado ao nunca acessado | JWT |
+| `POST`   | `/workspaces/{id}/access`                   | Registra a entrada ou troca de workspace | JWT (membro) |
 
 ### Convites
 
 | Método  | Rota                       | Descrição                             | Auth        |
 |---------|----------------------------|---------------------------------------|-------------|
 | `POST`  | `/workspaces/{id}/invites` | Convida por e-mail                    | JWT (admin) |
+| `GET`   | `/workspaces/{id}/invites` | Lista convites pendentes, inclusive vencidos | JWT (admin) |
+| `POST`  | `/workspaces/{id}/invites/{inviteId}/resend` | Reenvia o e-mail e renova a validade (72 h, mesmo link) | JWT (admin) |
+| `DELETE` | `/workspaces/{id}/invites/{inviteId}` | Revoga o convite e invalida o link | JWT (admin) |
 | `GET`   | `/invites/{token}/info`    | Retorna metadados do convite          | público     |
 | `POST`  | `/invites/accept`          | Aceita o convite e entra no workspace | JWT         |
-
-### Tokens de API
-
-| Método   | Rota                                  | Descrição                          | Auth |
-|----------|---------------------------------------|------------------------------------|------|
-| `GET`    | `/workspaces/{id}/tokens`             | Lista tokens do workspace          | JWT  |
-| `POST`   | `/workspaces/{id}/tokens`             | Cria token (retorna plain uma vez) | JWT  |
-| `DELETE` | `/workspaces/{id}/tokens/{tokenId}`   | Revoga token                       | JWT  |
-
-> Endpoints de autenticação (`/auth/*`) são responsabilidade do **ms-auth**, roteados diretamente pelo API Gateway.
 
 ### RBAC
 
 | Papel    | Permissões                                             |
 |----------|--------------------------------------------------------|
-| `ADMIN`  | Acesso total: membros, convites, tokens, configurações |
-| `EDITOR` | Cria e edita flags; não gerencia membros nem tokens    |
+| `ADMIN`  | Acesso total: membros, convites, configurações |
+| `EDITOR` | Cria e edita flags; não gerencia membros               |
 | `VIEWER` | Leitura apenas                                         |
-
----
-
-## Tokens de API
-
-Tokens são gerados com `SecureRandom` (32 bytes → Base64url). Apenas o hash SHA-256 é armazenado — o valor original é retornado **uma única vez** na criação e nunca mais recuperado.
-
-```json
-// POST /workspaces/{id}/tokens → 201 Created
-{
-  "id": "...",
-  "name": "ci-token",
-  "plainToken": "xK9mP2...",
-  "createdAt": "..."
-}
-
-// GET /workspaces/{id}/tokens → 200 OK
-[{ "id": "...", "name": "ci-token", "lastUsedAt": null, "createdAt": "..." }]
-```
 
 ---
 
@@ -202,7 +175,6 @@ Template HTML responsivo em `src/main/resources/templates/email/invite.html`. Co
 | Tópico          | Produzido por             | Consumido por | Payload principal                                   |
 |-----------------|---------------------------|---------------|-----------------------------------------------------|
 | `user.invited`  | `InviteEventKafkaAdapter` | ms-audit      | `workspaceId`, `inviteeEmail`, `role`, `invitedBy`  |
-| `token.revoked` | `TokenEventKafkaAdapter`  | ms-audit      | `workspaceId`, `tokenId`, `tokenName`, `revokedBy`  |
 
 ---
 
@@ -213,6 +185,8 @@ Template HTML responsivo em `src/main/resources/templates/email/invite.html`. Co
 | V1     | `V1__create_workspaces.sql`              | Tabela `workspaces`                                  |
 | V2     | `V2__create_invite_tokens.sql`           | Tabela `invite_tokens` (mapa token → workspace)      |
 | V3     | `V3__create_workspace_scoped_tables.sql` | Tabelas `workspace_members`, `invites`, `api_tokens` |
+| V4     | `V4__add_last_accessed_at_to_workspace_members.sql` | Coluna `last_accessed_at` e índice por usuário |
+| V5     | `V5__drop_api_tokens.sql` | Remove a tabela `api_tokens` |
 
 ---
 
@@ -241,7 +215,6 @@ users:
   kafka:
     topics:
       user-invited: user.invited
-      token-revoked: token.revoked
   invite:
     base-url: http://localhost:8082/users/v1
     frontend-url: http://app.switchboard.io

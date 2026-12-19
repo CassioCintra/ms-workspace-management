@@ -1,5 +1,7 @@
 package io.github.cassiocintra.workspace_management.adapter.out.persistence.workspace;
 
+import java.time.Instant;
+import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceMembership;
 import io.github.cassiocintra.workspace_management.adapter.out.persistence.entity.WorkspaceMemberEntity;
 import io.github.cassiocintra.workspace_management.application.TenantContext;
 import io.github.cassiocintra.workspace_management.application.port.out.WorkspaceMemberRepository;
@@ -50,5 +52,17 @@ public class WorkspaceMemberPersistenceAdapter implements WorkspaceMemberReposit
         String id = TenantContext.getWorkspaceId();
         if (id == null) throw new IllegalStateException("workspaceId not set in TenantContext");
         return UUID.fromString(id);
+    }
+
+    @Override
+    public List<WorkspaceMembership> findMembershipsByUserId(String userId) {
+        return jpaRepository.findMembershipsByUserId(userId).stream()
+                .map(row -> row.getMembership().toMembership(row.getWorkspace()))
+                .toList();
+    }
+
+    @Override
+    public void updateLastAccessedAt(UUID workspaceId, String userId, Instant accessedAt) {
+        jpaRepository.updateLastAccessedAt(workspaceId, userId, accessedAt);
     }
 }

@@ -1,5 +1,6 @@
 package io.github.cassiocintra.workspace_management.adapter.out.persistence.workspace;
 
+import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceMembership;
 import io.github.cassiocintra.workspace_management.TestcontainersConfiguration;
 import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceMember;
 import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceRole;
@@ -124,5 +125,48 @@ class WorkspaceMemberPersistenceAdapterTest {
 
         jdbcTemplate.update("DELETE FROM workspace_members WHERE workspace_id = ?", otherWorkspaceId);
         jdbcTemplate.update("DELETE FROM workspaces WHERE id = ?", otherWorkspaceId);
+    }
+
+    @Test
+    void shouldListMembershipsByMostRecentAccessWithNeverAccessedLast() {
+        String userId = "user-" + UUID.randomUUID();
+        UUID never = createWorkspaceWithMember(userId);
+        UUID older = createWorkspaceWithMember(userId);
+        UUID recent = createWorkspaceWithMember(userId);
+        createWorkspaceWithMember("someone-else");
+        Instant now = Instant.parse("2026-12-19T10:00:00Z");
+
+        adapter.updateLastAccessedAt(older, userId, now.minusSeconds(3600));
+        adapter.updateLastAccessedAt(recent, userId, now);
+
+        List<WorkspaceMembership> memberships = adapter.findMembershipsByUserId(userId);
+
+        assertThat(memberships).extracting(m -> m.getWorkspace().getId()).containsExactly(recent, older, never);
+        assertThat(memberships.get(0).getLastAccessedAt()).isEqualTo(now);
+        assertThat(memberships.get(0).getRole()).isEqualTo(WorkspaceRole.EDITOR);
+    }
+
+    @Test
+    void shouldKeepLastAccessWhenChangingRole() {
+        String userId = "user-" + UUID.randomUUID();
+        adapter.save(member(userId, WorkspaceRole.VIEWER));
+        Instant accessedAt = Instant.parse("2026-12-19T10:00:00Z");
+        adapter.updateLastAccessedAt(workspaceId, userId, accessedAt);
+
+        adapter.save(adapter.findByUserId(userId).orElseThrow().withRole(WorkspaceRole.ADMIN));
+
+        assertThat(adapter.findMembershipsByUserId(userId)).singleElement().satisfies(membership -> {
+            assertThat(membership.getRole()).isEqualTo(WorkspaceRole.ADMIN);
+            assertThat(membership.getLastAccessedAt()).isEqualTo(accessedAt);
+        });
+    }
+
+    private UUID createWorkspaceWithMember(String userId) {
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update("INSERT INTO workspaces (id, name, slug, owner_id) VALUES (?, ?, ?, ?)",
+                id, "Workspace", "ws-" + id, "owner-1");
+        jdbcTemplate.update("INSERT INTO workspace_members (workspace_id, user_id, role, joined_at) VALUES (?, ?, ?, NOW())",
+                id, userId, "EDITOR");
+        return id;
     }
 }

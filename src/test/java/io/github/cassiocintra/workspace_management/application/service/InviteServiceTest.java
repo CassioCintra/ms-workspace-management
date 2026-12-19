@@ -1,5 +1,9 @@
 package io.github.cassiocintra.workspace_management.application.service;
 
+import org.mockito.ArgumentCaptor;
+import java.util.List;
+import io.github.cassiocintra.workspace_management.domain.exception.InviteNotPendingException;
+import io.github.cassiocintra.workspace_management.domain.exception.InviteNotFoundException;
 import io.github.cassiocintra.workspace_management.application.TenantContext;
 import io.github.cassiocintra.workspace_management.application.port.in.InviteUseCase.CreateInviteCommand;
 import io.github.cassiocintra.workspace_management.application.port.out.EmailPort;
@@ -101,5 +105,72 @@ class InviteServiceTest {
 
         verify(inviteRepository, never()).save(any());
         verifyNoInteractions(emailPort, inviteEventPublisher);
+    }
+
+    private Invite invite(InviteStatus status, Instant expiresAt) {
+        return Invite.builder()
+                .id(UUID.randomUUID()).email("bob@example.com").role(WorkspaceRole.EDITOR)
+                .token("token-1").status(status).expiresAt(expiresAt).createdAt(Instant.now()).build();
+    }
+
+    @Test
+    void shouldListOnlyPendingInvites() {
+        Invite pending = invite(InviteStatus.PENDING, Instant.now().plusSeconds(60));
+        when(inviteRepository.findAllByStatus(InviteStatus.PENDING)).thenReturn(List.of(pending));
+
+        assertThat(service.listPendingInvites(workspaceId)).containsExactly(pending);
+    }
+
+    @Test
+    void shouldRenewExpirationAndSendEmailWhenResendingExpiredInvite() {
+        Invite expired = invite(InviteStatus.PENDING, Instant.now().minusSeconds(60));
+        when(workspaceRepository.findById(workspaceId)).thenReturn(Optional.of(workspace()));
+        when(inviteRepository.findById(expired.getId())).thenReturn(Optional.of(expired));
+        when(inviteRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        Invite result = service.resendInvite(workspaceId, expired.getId());
+
+        assertThat(result.getId()).isEqualTo(expired.getId());
+        assertThat(result.getToken()).isEqualTo("token-1");
+        assertThat(result.getStatus()).isEqualTo(InviteStatus.PENDING);
+        assertThat(result.getExpiresAt()).isAfter(Instant.now().plusSeconds(71 * 3600));
+        verify(emailPort).sendInvite(eq(result), eq("Acme"), any());
+    }
+
+    @Test
+    void shouldThrowWhenResendingInviteThatIsNotPending() {
+        Invite accepted = invite(InviteStatus.ACCEPTED, Instant.now().plusSeconds(60));
+        when(workspaceRepository.findById(workspaceId)).thenReturn(Optional.of(workspace()));
+        when(inviteRepository.findById(accepted.getId())).thenReturn(Optional.of(accepted));
+
+        assertThatThrownBy(() -> service.resendInvite(workspaceId, accepted.getId()))
+                .isInstanceOf(InviteNotPendingException.class);
+
+        verify(inviteRepository, never()).save(any());
+        verifyNoInteractions(emailPort);
+    }
+
+    @Test
+    void shouldRevokeInviteAndInvalidateToken() {
+        Invite pending = invite(InviteStatus.PENDING, Instant.now().plusSeconds(60));
+        when(inviteRepository.findById(pending.getId())).thenReturn(Optional.of(pending));
+
+        service.revokeInvite(workspaceId, pending.getId());
+
+        ArgumentCaptor<Invite> captor = ArgumentCaptor.forClass(Invite.class);
+        verify(inviteRepository).save(captor.capture());
+        assertThat(captor.getValue().getStatus()).isEqualTo(InviteStatus.REVOKED);
+        verify(inviteTokenRepository).deleteByToken("token-1");
+    }
+
+    @Test
+    void shouldThrowWhenRevokingInviteThatDoesNotExist() {
+        UUID inviteId = UUID.randomUUID();
+        when(inviteRepository.findById(inviteId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.revokeInvite(workspaceId, inviteId))
+                .isInstanceOf(InviteNotFoundException.class);
+
+        verifyNoInteractions(inviteTokenRepository);
     }
 }

@@ -33,20 +33,4 @@ public class UserKafkaConfig {
             ProducerFactory<String, UserInvitedEvent> userInvitedProducerFactory) {
         return new KafkaTemplate<>(userInvitedProducerFactory);
     }
-
-    @Bean
-    public ProducerFactory<String, TokenRevokedEvent> tokenRevokedProducerFactory() {
-        return new DefaultKafkaProducerFactory<>(Map.of(
-                ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers,
-                ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class,
-                ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JacksonJsonSerializer.class,
-                JacksonJsonSerializer.ADD_TYPE_INFO_HEADERS, false
-        ));
-    }
-
-    @Bean
-    public KafkaTemplate<String, TokenRevokedEvent> tokenRevokedKafkaTemplate(
-            ProducerFactory<String, TokenRevokedEvent> tokenRevokedProducerFactory) {
-        return new KafkaTemplate<>(tokenRevokedProducerFactory);
-    }
 }

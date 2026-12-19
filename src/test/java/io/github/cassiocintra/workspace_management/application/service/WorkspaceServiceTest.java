@@ -1,5 +1,7 @@
 package io.github.cassiocintra.workspace_management.application.service;
 
+import static org.mockito.ArgumentMatchers.eq;
+import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceMembership;
 import io.github.cassiocintra.workspace_management.application.port.in.WorkspaceUseCase.ChangeMemberRoleCommand;
 import io.github.cassiocintra.workspace_management.application.port.in.WorkspaceUseCase.CreateWorkspaceCommand;
 import io.github.cassiocintra.workspace_management.application.port.in.WorkspaceUseCase.RemoveMemberCommand;
@@ -171,5 +173,28 @@ class WorkspaceServiceTest {
                 .isInstanceOf(WorkspaceNotFoundException.class);
 
         verify(workspaceMemberRepository, never()).deleteByUserId(any());
+    }
+
+    // ── USER WORKSPACES ───────────────────────────────────────────────────────
+
+    @Test
+    void shouldListWorkspacesOfUserInRepositoryOrder() {
+        WorkspaceMembership recent = WorkspaceMembership.builder().workspace(workspace(UUID.randomUUID())).build();
+        WorkspaceMembership older = WorkspaceMembership.builder().workspace(workspace(UUID.randomUUID())).build();
+        when(workspaceMemberRepository.findMembershipsByUserId("user-1")).thenReturn(List.of(recent, older));
+
+        assertThat(service.listUserWorkspaces("user-1")).containsExactly(recent, older);
+    }
+
+    @Test
+    void shouldRegisterAccessWithCurrentTime() {
+        UUID id = UUID.randomUUID();
+        Instant before = Instant.now();
+
+        service.registerAccess(id, "user-1");
+
+        ArgumentCaptor<Instant> captor = ArgumentCaptor.forClass(Instant.class);
+        verify(workspaceMemberRepository).updateLastAccessedAt(eq(id), eq("user-1"), captor.capture());
+        assertThat(captor.getValue()).isBetween(before, Instant.now());
     }
 }

@@ -1,5 +1,7 @@
 package io.github.cassiocintra.workspace_management.application.port.out;
 
+import java.time.Instant;
+import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceMembership;
 import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceMember;
 
 import java.util.List;
@@ -17,4 +19,8 @@ public interface WorkspaceMemberRepository {
     void deleteByUserId(String userId);
 
     boolean existsByWorkspaceIdAndUserId(UUID workspaceId, String userId);
+
+    List<WorkspaceMembership> findMembershipsByUserId(String userId);
+
+    void updateLastAccessedAt(UUID workspaceId, String userId, Instant accessedAt);
 }

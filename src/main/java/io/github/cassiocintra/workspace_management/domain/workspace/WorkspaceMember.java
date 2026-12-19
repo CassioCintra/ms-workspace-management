@@ -14,6 +14,7 @@ public class WorkspaceMember {
     private String name;
     private WorkspaceRole role;
     private Instant joinedAt;
+    private Instant lastAccessedAt;
 
     public WorkspaceMember withRole(WorkspaceRole newRole) {
         return WorkspaceMember.builder()
@@ -22,6 +23,7 @@ public class WorkspaceMember {
                 .name(this.name)
                 .role(newRole)
                 .joinedAt(this.joinedAt)
+                .lastAccessedAt(this.lastAccessedAt)
                 .build();
     }
 }

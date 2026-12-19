@@ -1,5 +1,8 @@
 package io.github.cassiocintra.workspace_management.application.service;
 
+import io.github.cassiocintra.workspace_management.domain.exception.InviteNotPendingException;
+import io.github.cassiocintra.workspace_management.domain.exception.InviteNotFoundException;
+import java.util.List;
 import io.github.cassiocintra.workspace_management.application.TenantContext;
 import io.github.cassiocintra.workspace_management.application.port.in.InviteUseCase;
 import io.github.cassiocintra.workspace_management.application.port.out.EmailPort;
@@ -62,7 +65,7 @@ public class InviteService implements InviteUseCase {
                 .email(command.email())
                 .role(command.role())
                 .token(UUID.randomUUID().toString())
-                .expiresAt(Instant.now().plus(72, ChronoUnit.HOURS))
+                .expiresAt(newExpiration())
                 .status(InviteStatus.PENDING)
                 .createdAt(Instant.now())
                 .build();
@@ -102,5 +105,46 @@ public class InviteService implements InviteUseCase {
 
         return new InviteInfo(invite.getEmail(), workspace.getName(), invite.getRole(),
                 invite.getExpiresAt(), invite.getStatus());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Invite> listPendingInvites(UUID workspaceId) {
+        return inviteRepository.findAllByStatus(InviteStatus.PENDING);
+    }
+
+    @Override
+    public Invite resendInvite(UUID workspaceId, UUID inviteId) {
+        Workspace workspace = workspaceRepository.findById(workspaceId)
+                .orElseThrow(() -> WorkspaceNotFoundException.notFound(workspaceId));
+        Invite renewed = inviteRepository.save(requirePendingInvite(inviteId).renewUntil(newExpiration()));
+
+        emailPort.sendInvite(renewed, workspace.getName(), TenantContext.getUserName());
+        log.info("Invite resent [inviteId={}, workspaceId={}, resentBy={}]",
+                inviteId, workspaceId, TenantContext.getUserId());
+        return renewed;
+    }
+
+    @Override
+    public void revokeInvite(UUID workspaceId, UUID inviteId) {
+        Invite invite = requirePendingInvite(inviteId);
+
+        inviteRepository.save(invite.revoke());
+        inviteTokenRepository.deleteByToken(invite.getToken());
+        log.info("Invite revoked [inviteId={}, workspaceId={}, revokedBy={}]",
+                inviteId, workspaceId, TenantContext.getUserId());
+    }
+
+    private Invite requirePendingInvite(UUID inviteId) {
+        Invite invite = inviteRepository.findById(inviteId)
+                .orElseThrow(() -> InviteNotFoundException.notFound(inviteId));
+        if (invite.getStatus() != InviteStatus.PENDING) {
+            throw InviteNotPendingException.notPending(inviteId);
+        }
+        return invite;
+    }
+
+    private static Instant newExpiration() {
+        return Instant.now().plus(72, ChronoUnit.HOURS);
     }
 }
