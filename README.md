@@ -192,7 +192,7 @@ Template HTML responsivo em `src/main/resources/templates/email/invite.html`. Co
 
 | Tópico          | Produzido por             | Consumido por | Payload principal                                   |
 |-----------------|---------------------------|---------------|-----------------------------------------------------|
-| `user.invited`  | `InviteEventKafkaAdapter` | ms-audit      | `workspaceId`, `inviteeEmail`, `role`, `invitedBy`  |
+| `user.invited`  | `InviteEventKafkaAdapter` | ms-audit      | `action` (`INVITED` ou `REVOKED`), `workspaceId`, `inviteeEmail`, `role`, `invitedBy`/`revokedBy` |
 
 ---
 

@@ -19,7 +19,7 @@ public class UserKafkaConfig {
     private String bootstrapServers;
 
     @Bean
-    public ProducerFactory<String, UserInvitedEvent> userInvitedProducerFactory() {
+    public ProducerFactory<String, InviteEvent> inviteEventProducerFactory() {
         return new DefaultKafkaProducerFactory<>(Map.of(
                 ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers,
                 ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class,
@@ -29,8 +29,8 @@ public class UserKafkaConfig {
     }
 
     @Bean
-    public KafkaTemplate<String, UserInvitedEvent> userInvitedKafkaTemplate(
-            ProducerFactory<String, UserInvitedEvent> userInvitedProducerFactory) {
-        return new KafkaTemplate<>(userInvitedProducerFactory);
+    public KafkaTemplate<String, InviteEvent> inviteEventKafkaTemplate(
+            ProducerFactory<String, InviteEvent> inviteEventProducerFactory) {
+        return new KafkaTemplate<>(inviteEventProducerFactory);
     }
 }

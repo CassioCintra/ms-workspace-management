@@ -113,10 +113,14 @@ public class InviteService implements InviteUseCase {
     public void revokeInvite(UUID workspaceId, UUID inviteId) {
         Invite invite = requirePendingInvite(inviteId);
 
-        inviteRepository.save(invite.revoke());
+        Invite revoked = invite.revoke();
+        inviteRepository.save(revoked);
         inviteTokenRepository.deleteByToken(invite.getToken());
         log.debug("Invite revoked [inviteId={}, workspaceId={}, revokedBy={}]",
                 inviteId, workspaceId, TenantContext.getUserId());
+
+        inviteEventPublisher.publishRevoked(revoked, workspaceId, TenantContext.getUserId(), Instant.now());
+        log.debug("Invite revocation event published [inviteId={}, workspaceId={}]", inviteId, workspaceId);
     }
 
     private Invite renewExpiredInvite(Invite pending, CreateInviteCommand command) {

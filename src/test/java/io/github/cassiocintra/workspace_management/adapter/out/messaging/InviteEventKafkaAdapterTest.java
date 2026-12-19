@@ -25,7 +25,7 @@ class InviteEventKafkaAdapterTest {
     private static final String TOPIC = "user.invited";
 
     @Mock
-    private KafkaTemplate<String, UserInvitedEvent> kafkaTemplate;
+    private KafkaTemplate<String, InviteEvent> kafkaTemplate;
 
     @InjectMocks
     private InviteEventKafkaAdapter adapter;
@@ -69,5 +69,17 @@ class InviteEventKafkaAdapterTest {
                 eq(workspaceId.toString()),
                 eq(UserInvitedEvent.from(invite, workspaceId, "user-1"))
         );
+    }
+
+    @Test
+    void shouldPublishWhoRevokedTheInvite() {
+        UUID workspaceId = UUID.randomUUID();
+        Invite invite = invite("bob@example.com", WorkspaceRole.EDITOR);
+        Instant revokedAt = Instant.parse("2026-12-19T10:00:00Z");
+
+        adapter.publishRevoked(invite, workspaceId, "user-2", revokedAt);
+
+        verify(kafkaTemplate).send(TOPIC, workspaceId.toString(), new InviteRevokedEvent(
+                "REVOKED", workspaceId.toString(), "bob@example.com", "EDITOR", "user-2", revokedAt));
     }
 }

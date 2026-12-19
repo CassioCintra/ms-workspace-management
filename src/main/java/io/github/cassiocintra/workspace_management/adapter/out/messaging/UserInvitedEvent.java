@@ -12,7 +12,7 @@ public record UserInvitedEvent(
         String role,
         String invitedBy,
         Instant invitedAt
-) {
+) implements InviteEvent {
     public static UserInvitedEvent from(Invite invite, UUID workspaceId, String invitedBy) {
         return new UserInvitedEvent(
                 "INVITED",
