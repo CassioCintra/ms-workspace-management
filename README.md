@@ -74,7 +74,7 @@ Todas as tabelas vivem no schema `public`. O isolamento por workspace é feito v
 
 ### Como o contexto de workspace funciona
 
-O `workspace_id` nunca é emitido como claim no JWT — isso evitaria dependência circular com o ms-auth e tornaria o token stale ao entrar em novos workspaces. O isolamento é feito em duas etapas na cadeia de filtros:
+O papel vem sempre do banco, nunca do token, então mudanças valem na hora. Se o token tiver `workspace_id` (emitido pelo ms-auth na troca por workspace), ele só é aceito nas rotas daquele workspace. O isolamento é feito na cadeia de filtros:
 
 ```
 Request /workspaces/{id}/...
@@ -86,7 +86,8 @@ TenantExtractorFilter              lê claims do JWT emitidos pelo ms-auth:
                                      TenantContext.setUserEmail(email)
                                      TenantContext.setUserName(name)
   ↓
-WorkspaceMembershipFilter          extrai {id} do path via regex
+WorkspaceMembershipFilter          extrai {id} do path
+                                   → 403 se o token for de outro workspace
                                    SELECT role FROM workspace_members
                                      WHERE workspace_id = {id} AND user_id = sub
                                    → 403 se não for membro
