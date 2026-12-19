@@ -1,5 +1,7 @@
 package io.github.cassiocintra.workspace_management.adapter.in.web.workspace;
 
+import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceRole;
+import io.github.cassiocintra.workspace_management.adapter.in.web.security.MinimumRole;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import java.util.List;
@@ -27,6 +29,7 @@ public class InviteController {
         this.inviteUseCase = inviteUseCase;
     }
 
+    @MinimumRole(WorkspaceRole.ADMIN)
     @PostMapping("/{id}/invites")
     @ResponseStatus(HttpStatus.CREATED)
     public InviteResponse createInvite(@PathVariable UUID id,
@@ -35,6 +38,7 @@ public class InviteController {
                 new InviteUseCase.CreateInviteCommand(id, request.email(), request.role())));
     }
 
+    @MinimumRole(WorkspaceRole.ADMIN)
     @GetMapping("/{id}/invites")
     public List<InviteResponse> listPendingInvites(@PathVariable UUID id) {
         return inviteUseCase.listPendingInvites(id).stream()
@@ -42,11 +46,13 @@ public class InviteController {
                 .toList();
     }
 
+    @MinimumRole(WorkspaceRole.ADMIN)
     @PostMapping("/{id}/invites/{inviteId}/resend")
     public InviteResponse resendInvite(@PathVariable UUID id, @PathVariable UUID inviteId) {
         return InviteResponse.from(inviteUseCase.resendInvite(id, inviteId));
     }
 
+    @MinimumRole(WorkspaceRole.ADMIN)
     @DeleteMapping("/{id}/invites/{inviteId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void revokeInvite(@PathVariable UUID id, @PathVariable UUID inviteId) {

@@ -1,5 +1,7 @@
 package io.github.cassiocintra.workspace_management.adapter.in.web;
 
+import org.springframework.security.access.AccessDeniedException;
+import io.github.cassiocintra.workspace_management.domain.exception.LastAdminException;
 import io.github.cassiocintra.workspace_management.domain.exception.InviteNotPendingException;
 import io.github.cassiocintra.workspace_management.domain.exception.InviteNotFoundException;
 import io.github.cassiocintra.workspace_management.adapter.in.web.response.ErrorResponse;
@@ -77,6 +79,22 @@ public class GlobalExceptionHandler {
         return ResponseEntity
                 .status(HttpStatus.NOT_FOUND)
                 .body(ErrorResponse.of(HttpStatus.NOT_FOUND, ex.getMessage(), request.getRequestURI()));
+    }
+
+    @ExceptionHandler(LastAdminException.class)
+    public ResponseEntity<ErrorResponse> handleLastAdmin(LastAdminException ex, HttpServletRequest request) {
+        log.warn("Workspace would lose its last admin [uri={}, message={}]", request.getRequestURI(), ex.getMessage());
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(ErrorResponse.of(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI()));
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
+        log.warn("Access denied [uri={}, message={}]", request.getRequestURI(), ex.getMessage());
+        return ResponseEntity
+                .status(HttpStatus.FORBIDDEN)
+                .body(ErrorResponse.of(HttpStatus.FORBIDDEN, ex.getMessage(), request.getRequestURI()));
     }
 
     @ExceptionHandler(WorkspaceNotFoundException.class)

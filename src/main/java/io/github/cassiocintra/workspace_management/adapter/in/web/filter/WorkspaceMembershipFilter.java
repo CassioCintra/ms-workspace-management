@@ -1,5 +1,9 @@
 package io.github.cassiocintra.workspace_management.adapter.in.web.filter;
 
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceRole;
+import java.util.Optional;
 import io.github.cassiocintra.workspace_management.application.TenantContext;
 import io.github.cassiocintra.workspace_management.application.port.in.CheckWorkspaceMembershipUseCase;
 import jakarta.servlet.FilterChain;
@@ -46,13 +50,17 @@ public class WorkspaceMembershipFilter extends OncePerRequestFilter {
                 if (auth != null) userId = auth.getName();
             }
 
-            if (userId == null || !checkMembership.isMember(workspaceId, userId)) {
+            Optional<WorkspaceRole> role = userId == null
+                    ? Optional.empty()
+                    : checkMembership.findRole(workspaceId, userId);
+            if (role.isEmpty()) {
                 log.warn("Membership check failed [workspaceId={}, userId={}]", workspaceId, userId);
                 response.sendError(HttpStatus.FORBIDDEN.value(), "Not a member of this workspace");
                 return;
             }
 
             TenantContext.setWorkspaceId(workspaceId.toString());
+            grantRole(role.get());
         }
 
         filterChain.doFilter(request, response);
@@ -63,5 +71,14 @@ public class WorkspaceMembershipFilter extends OncePerRequestFilter {
         String method = request.getMethod();
         String path = request.getRequestURI().substring(request.getContextPath().length());
         return HttpMethod.POST.matches(method) && "/workspaces".equals(path);
+    }
+
+    private void grantRole(WorkspaceRole role) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication().toBuilder()
+                .authorities(authorities -> authorities.add(new SimpleGrantedAuthority("ROLE_" + role.name())))
+                .build();
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(authentication);
+        SecurityContextHolder.setContext(context);
     }
 }

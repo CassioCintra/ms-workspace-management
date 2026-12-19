@@ -1,5 +1,7 @@
 package io.github.cassiocintra.workspace_management.adapter.in.web.workspace;
 
+import io.github.cassiocintra.workspace_management.adapter.in.web.config.MethodSecurityConfig;
+import java.util.Optional;
 import io.github.cassiocintra.workspace_management.adapter.in.web.GlobalExceptionHandler;
 import io.github.cassiocintra.workspace_management.adapter.in.web.config.SecurityConfig;
 import io.github.cassiocintra.workspace_management.adapter.in.web.filter.CorrelatorFilter;
@@ -33,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(UserWorkspaceController.class)
-@Import({SecurityConfig.class, GlobalExceptionHandler.class, CorrelatorFilter.class, TenantExtractorFilter.class, WorkspaceMembershipFilter.class})
+@Import({SecurityConfig.class, MethodSecurityConfig.class, GlobalExceptionHandler.class, CorrelatorFilter.class, TenantExtractorFilter.class, WorkspaceMembershipFilter.class})
 class UserWorkspaceControllerTest {
 
     @Autowired
@@ -81,7 +83,7 @@ class UserWorkspaceControllerTest {
     void shouldRegisterAccessOfAuthenticatedUser() throws Exception {
         authenticateAs("user-1");
         UUID id = UUID.randomUUID();
-        when(checkMembership.isMember(id, "user-1")).thenReturn(true);
+        when(checkMembership.findRole(id, "user-1")).thenReturn(Optional.of(WorkspaceRole.ADMIN));
 
         mockMvc.perform(post("/workspaces/{id}/access", id).header("Authorization", "Bearer token"))
                 .andExpect(status().isNoContent());
@@ -92,7 +94,7 @@ class UserWorkspaceControllerTest {
     @Test
     void shouldReturn403WhenRegisteringAccessToWorkspaceOfOthers() throws Exception {
         authenticateAs("user-1");
-        when(checkMembership.isMember(any(), any())).thenReturn(false);
+        when(checkMembership.findRole(any(), any())).thenReturn(Optional.empty());
 
         mockMvc.perform(post("/workspaces/{id}/access", UUID.randomUUID()).header("Authorization", "Bearer token"))
                 .andExpect(status().isForbidden());

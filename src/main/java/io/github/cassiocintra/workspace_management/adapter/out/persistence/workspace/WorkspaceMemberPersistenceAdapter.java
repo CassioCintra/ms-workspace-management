@@ -1,5 +1,6 @@
 package io.github.cassiocintra.workspace_management.adapter.out.persistence.workspace;
 
+import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceRole;
 import java.time.Instant;
 import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceMembership;
 import io.github.cassiocintra.workspace_management.adapter.out.persistence.entity.WorkspaceMemberEntity;
@@ -44,8 +45,9 @@ public class WorkspaceMemberPersistenceAdapter implements WorkspaceMemberReposit
     }
 
     @Override
-    public boolean existsByWorkspaceIdAndUserId(UUID workspaceId, String userId) {
-        return jpaRepository.existsByIdWorkspaceIdAndIdUserId(workspaceId, userId);
+    public Optional<WorkspaceRole> findRole(UUID workspaceId, String userId) {
+        return jpaRepository.findByIdWorkspaceIdAndIdUserId(workspaceId, userId)
+                .map(WorkspaceMemberEntity::getRole);
     }
 
     private UUID workspaceId() {
@@ -64,5 +66,11 @@ public class WorkspaceMemberPersistenceAdapter implements WorkspaceMemberReposit
     @Override
     public void updateLastAccessedAt(UUID workspaceId, String userId, Instant accessedAt) {
         jpaRepository.updateLastAccessedAt(workspaceId, userId, accessedAt);
+    }
+
+    @Override
+    public List<WorkspaceMember> findAdminsForUpdate() {
+        return jpaRepository.findForUpdate(workspaceId(), WorkspaceRole.ADMIN)
+                .stream().map(WorkspaceMemberEntity::toDomain).toList();
     }
 }

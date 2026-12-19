@@ -1,5 +1,6 @@
 package io.github.cassiocintra.workspace_management.adapter.out.persistence.workspace;
 
+import org.springframework.transaction.annotation.Transactional;
 import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceMembership;
 import io.github.cassiocintra.workspace_management.TestcontainersConfiguration;
 import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceMember;
@@ -168,5 +169,22 @@ class WorkspaceMemberPersistenceAdapterTest {
         jdbcTemplate.update("INSERT INTO workspace_members (workspace_id, user_id, role, joined_at) VALUES (?, ?, ?, NOW())",
                 id, userId, "EDITOR");
         return id;
+    }
+
+    @Test
+    @Transactional
+    void shouldFindOnlyAdminsForUpdate() {
+        adapter.save(member("user-1", WorkspaceRole.ADMIN));
+        adapter.save(member("user-2", WorkspaceRole.EDITOR));
+
+        assertThat(adapter.findAdminsForUpdate()).extracting(WorkspaceMember::getUserId).containsExactly("user-1");
+    }
+
+    @Test
+    void shouldFindRoleOnlyForMembers() {
+        adapter.save(member("user-1", WorkspaceRole.EDITOR));
+
+        assertThat(adapter.findRole(workspaceId, "user-1")).contains(WorkspaceRole.EDITOR);
+        assertThat(adapter.findRole(workspaceId, "ghost")).isEmpty();
     }
 }

@@ -1,5 +1,7 @@
 package io.github.cassiocintra.workspace_management.application.service;
 
+import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceRole;
+import io.github.cassiocintra.workspace_management.domain.workspace.LastAdminPolicy;
 import io.github.cassiocintra.workspace_management.application.TenantContext;
 import io.github.cassiocintra.workspace_management.application.port.in.AcceptInviteUseCase;
 import io.github.cassiocintra.workspace_management.application.port.out.InviteRepository;
@@ -68,6 +70,9 @@ public class AcceptInviteService implements AcceptInviteUseCase {
             throw InviteEmailMismatchException.mismatch();
         }
 
+        if (invite.getRole() != WorkspaceRole.ADMIN) {
+            LastAdminPolicy.requireAnotherAdmin(workspaceMemberRepository.findAdminsForUpdate(), TenantContext.getUserId());
+        }
         workspaceMemberRepository.save(WorkspaceMember.builder()
                 .userId(TenantContext.getUserId())
                 .email(jwtEmail)

@@ -87,10 +87,11 @@ TenantExtractorFilter              lê claims do JWT emitidos pelo ms-auth:
                                      TenantContext.setUserName(name)
   ↓
 WorkspaceMembershipFilter          extrai {id} do path via regex
-                                   SELECT 1 FROM workspace_members
+                                   SELECT role FROM workspace_members
                                      WHERE workspace_id = {id} AND user_id = sub
                                    → 403 se não for membro
                                    → TenantContext.setWorkspaceId({id})
+                                   → concede ROLE_<papel> à requisição
   ↓
 Controller / Service               usa TenantContext sem tocar em workspace_id
   ↓
@@ -137,6 +138,10 @@ Base path: `/users/v1`
 | `ADMIN`  | Acesso total: membros, convites, configurações |
 | `EDITOR` | Cria e edita flags; não gerencia membros               |
 | `VIEWER` | Leitura apenas                                         |
+
+O papel é exigido no endpoint com `@MinimumRole(WorkspaceRole.ADMIN)`, que vale para o papel indicado e os acima dele (`ADMIN > EDITOR > VIEWER`). Papel insuficiente recebe `403`. Toda rota de escrita em `/workspaces/{id}/**` precisa da annotation; `MinimumRoleTest` falha se uma rota nova ficar sem ela.
+
+O workspace sempre mantém ao menos um `ADMIN`: remover ou rebaixar o último recebe `409`.
 
 ---
 

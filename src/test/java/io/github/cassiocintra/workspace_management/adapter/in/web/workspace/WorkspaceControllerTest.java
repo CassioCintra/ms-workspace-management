@@ -1,5 +1,7 @@
 package io.github.cassiocintra.workspace_management.adapter.in.web.workspace;
 
+import io.github.cassiocintra.workspace_management.adapter.in.web.config.MethodSecurityConfig;
+import java.util.Optional;
 import io.github.cassiocintra.workspace_management.adapter.in.web.config.SecurityConfig;
 import io.github.cassiocintra.workspace_management.adapter.in.web.GlobalExceptionHandler;
 import io.github.cassiocintra.workspace_management.adapter.in.web.filter.CorrelatorFilter;
@@ -39,7 +41,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(WorkspaceController.class)
-@Import({SecurityConfig.class, GlobalExceptionHandler.class, CorrelatorFilter.class, TenantExtractorFilter.class, WorkspaceMembershipFilter.class})
+@Import({SecurityConfig.class, MethodSecurityConfig.class, GlobalExceptionHandler.class, CorrelatorFilter.class, TenantExtractorFilter.class, WorkspaceMembershipFilter.class})
 class WorkspaceControllerTest {
 
     @Autowired
@@ -53,7 +55,7 @@ class WorkspaceControllerTest {
 
     @BeforeEach
     void setUp() {
-        when(checkMembership.isMember(any(), any())).thenReturn(true);
+        when(checkMembership.findRole(any(), any())).thenReturn(Optional.of(WorkspaceRole.ADMIN));
     }
 
     private final ObjectMapper objectMapper = new ObjectMapper()
