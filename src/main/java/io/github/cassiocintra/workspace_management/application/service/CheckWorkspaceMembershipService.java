@@ -1,5 +1,7 @@
 package io.github.cassiocintra.workspace_management.application.service;
 
+import java.util.Optional;
+import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceRole;
 import io.github.cassiocintra.workspace_management.application.port.in.CheckWorkspaceMembershipUseCase;
 import io.github.cassiocintra.workspace_management.application.port.out.WorkspaceMemberRepository;
 import org.springframework.stereotype.Service;
@@ -16,7 +18,7 @@ public class CheckWorkspaceMembershipService implements CheckWorkspaceMembership
     }
 
     @Override
-    public boolean isMember(UUID workspaceId, String userId) {
-        return workspaceMemberRepository.existsByWorkspaceIdAndUserId(workspaceId, userId);
+    public Optional<WorkspaceRole> findRole(UUID workspaceId, String userId) {
+        return workspaceMemberRepository.findRole(workspaceId, userId);
     }
 }

@@ -1,5 +1,7 @@
 package io.github.cassiocintra.workspace_management.application.port.out;
 
+import java.util.UUID;
+import java.util.List;
 import io.github.cassiocintra.workspace_management.domain.invite.Invite;
 import io.github.cassiocintra.workspace_management.domain.invite.InviteStatus;
 
@@ -11,5 +13,9 @@ public interface InviteRepository {
 
     Optional<Invite> findByToken(String token);
 
-    boolean existsByEmailAndStatus(String email, InviteStatus status);
+    Optional<Invite> findByEmailAndStatus(String email, InviteStatus status);
+
+    Optional<Invite> findById(UUID id);
+
+    List<Invite> findAllByStatus(InviteStatus status);
 }

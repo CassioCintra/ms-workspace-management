@@ -1,5 +1,8 @@
 package io.github.cassiocintra.workspace_management.application.service;
 
+import io.github.cassiocintra.workspace_management.domain.exception.LastAdminException;
+import static org.mockito.ArgumentMatchers.eq;
+import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceMembership;
 import io.github.cassiocintra.workspace_management.application.port.in.WorkspaceUseCase.ChangeMemberRoleCommand;
 import io.github.cassiocintra.workspace_management.application.port.in.WorkspaceUseCase.CreateWorkspaceCommand;
 import io.github.cassiocintra.workspace_management.application.port.in.WorkspaceUseCase.RemoveMemberCommand;
@@ -171,5 +174,69 @@ class WorkspaceServiceTest {
                 .isInstanceOf(WorkspaceNotFoundException.class);
 
         verify(workspaceMemberRepository, never()).deleteByUserId(any());
+    }
+
+    // ── USER WORKSPACES ───────────────────────────────────────────────────────
+
+    @Test
+    void shouldListWorkspacesOfUserInRepositoryOrder() {
+        WorkspaceMembership recent = WorkspaceMembership.builder().workspace(workspace(UUID.randomUUID())).build();
+        WorkspaceMembership older = WorkspaceMembership.builder().workspace(workspace(UUID.randomUUID())).build();
+        when(workspaceMemberRepository.findMembershipsByUserId("user-1")).thenReturn(List.of(recent, older));
+
+        assertThat(service.listUserWorkspaces("user-1")).containsExactly(recent, older);
+    }
+
+    @Test
+    void shouldRegisterAccessWithCurrentTime() {
+        UUID id = UUID.randomUUID();
+        Instant before = Instant.now();
+
+        service.registerAccess(id, "user-1");
+
+        ArgumentCaptor<Instant> captor = ArgumentCaptor.forClass(Instant.class);
+        verify(workspaceMemberRepository).updateLastAccessedAt(eq(id), eq("user-1"), captor.capture());
+        assertThat(captor.getValue()).isBetween(before, Instant.now());
+    }
+
+    // ── LAST ADMIN ────────────────────────────────────────────────────────────
+
+    @Test
+    void shouldThrowWhenDemotingTheLastAdmin() {
+        UUID id = UUID.randomUUID();
+        WorkspaceMember admin = member("u1", WorkspaceRole.ADMIN);
+        when(workspaceRepository.findById(id)).thenReturn(Optional.of(workspace(id)));
+        lenient().when(workspaceMemberRepository.findByUserId("u1")).thenReturn(Optional.of(admin));
+        lenient().when(workspaceMemberRepository.findAdminsForUpdate()).thenReturn(List.of(admin));
+
+        assertThatThrownBy(() -> service.changeMemberRole(new ChangeMemberRoleCommand(id, "u1", WorkspaceRole.VIEWER)))
+                .isInstanceOf(LastAdminException.class);
+
+        verify(workspaceMemberRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowWhenRemovingTheLastAdmin() {
+        UUID id = UUID.randomUUID();
+        when(workspaceRepository.findById(id)).thenReturn(Optional.of(workspace(id)));
+        lenient().when(workspaceMemberRepository.findAdminsForUpdate())
+                .thenReturn(List.of(member("u1", WorkspaceRole.ADMIN)));
+
+        assertThatThrownBy(() -> service.removeMember(new RemoveMemberCommand(id, "u1")))
+                .isInstanceOf(LastAdminException.class);
+
+        verify(workspaceMemberRepository, never()).deleteByUserId(any());
+    }
+
+    @Test
+    void shouldRemoveAdminWhenAnotherAdminRemains() {
+        UUID id = UUID.randomUUID();
+        when(workspaceRepository.findById(id)).thenReturn(Optional.of(workspace(id)));
+        lenient().when(workspaceMemberRepository.findAdminsForUpdate())
+                .thenReturn(List.of(member("u1", WorkspaceRole.ADMIN), member("u2", WorkspaceRole.ADMIN)));
+
+        service.removeMember(new RemoveMemberCommand(id, "u1"));
+
+        verify(workspaceMemberRepository).deleteByUserId("u1");
     }
 }

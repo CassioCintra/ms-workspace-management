@@ -52,7 +52,6 @@ users:
   kafka:
     topics:
       user-invited: user.invited
-      token-revoked: token.revoked
   invite:
     base-url: http://localhost:8082/users/v1
     frontend-url: http://app.switchboard.io

@@ -20,7 +20,7 @@ public record InviteResponse(
                 invite.getId(),
                 invite.getEmail(),
                 invite.getRole(),
-                invite.getStatus(),
+                invite.statusAt(Instant.now()),
                 invite.getExpiresAt(),
                 invite.getCreatedAt()
         );

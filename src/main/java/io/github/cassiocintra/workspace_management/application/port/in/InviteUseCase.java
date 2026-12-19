@@ -1,5 +1,6 @@
 package io.github.cassiocintra.workspace_management.application.port.in;
 
+import java.util.List;
 import io.github.cassiocintra.workspace_management.domain.invite.Invite;
 import io.github.cassiocintra.workspace_management.domain.invite.InviteStatus;
 import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceRole;
@@ -16,4 +17,10 @@ public interface InviteUseCase {
     Invite createInvite(CreateInviteCommand command);
 
     InviteInfo getInviteInfo(String token);
+
+    List<Invite> listPendingInvites(UUID workspaceId);
+
+    Invite resendInvite(UUID workspaceId, UUID inviteId);
+
+    void revokeInvite(UUID workspaceId, UUID inviteId);
 }

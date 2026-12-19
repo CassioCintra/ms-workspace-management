@@ -84,14 +84,40 @@ class InvitePersistenceAdapterTest {
     }
 
     @Test
-    void shouldReturnTrueWhenPendingInviteExistsForEmail() {
+    void shouldFindPendingInviteByEmail() {
         adapter.save(invite("bob@example.com", UUID.randomUUID().toString()));
 
-        assertThat(adapter.existsByEmailAndStatus("bob@example.com", InviteStatus.PENDING)).isTrue();
+        assertThat(adapter.findByEmailAndStatus("bob@example.com", InviteStatus.PENDING)).isPresent();
     }
 
     @Test
-    void shouldReturnFalseWhenNoPendingInviteForEmail() {
-        assertThat(adapter.existsByEmailAndStatus("ghost@example.com", InviteStatus.PENDING)).isFalse();
+    void shouldReturnEmptyWhenNoPendingInviteForEmail() {
+        assertThat(adapter.findByEmailAndStatus("ghost@example.com", InviteStatus.PENDING)).isEmpty();
+    }
+
+    @Test
+    void shouldFindInvitesByStatus() {
+        Invite pending = adapter.save(invite("bob@example.com", UUID.randomUUID().toString()));
+        adapter.save(invite("ana@example.com", UUID.randomUUID().toString()).accept());
+
+        assertThat(adapter.findAllByStatus(InviteStatus.PENDING))
+                .extracting(Invite::getId).containsExactly(pending.getId());
+    }
+
+    @Test
+    void shouldNotFindInviteOfOtherWorkspace() {
+        UUID otherWorkspaceId = UUID.randomUUID();
+        jdbcTemplate.update("INSERT INTO workspaces (id, name, slug, owner_id) VALUES (?, ?, ?, ?)",
+                otherWorkspaceId, "Other Workspace", "other-" + otherWorkspaceId, "owner-2");
+        Invite invite = adapter.save(invite("bob@example.com", UUID.randomUUID().toString()));
+        assertThat(adapter.findById(invite.getId())).isPresent();
+
+        TenantContext.setWorkspaceId(otherWorkspaceId.toString());
+
+        assertThat(adapter.findById(invite.getId())).isEmpty();
+        assertThat(adapter.findAllByStatus(InviteStatus.PENDING)).isEmpty();
+
+        TenantContext.setWorkspaceId(workspaceId.toString());
+        jdbcTemplate.update("DELETE FROM workspaces WHERE id = ?", otherWorkspaceId);
     }
 }

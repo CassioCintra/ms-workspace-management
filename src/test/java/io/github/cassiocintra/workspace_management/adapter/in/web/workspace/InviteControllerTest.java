@@ -1,5 +1,14 @@
 package io.github.cassiocintra.workspace_management.adapter.in.web.workspace;
 
+import io.github.cassiocintra.workspace_management.adapter.in.web.config.MethodSecurityConfig;
+import java.util.Optional;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import io.github.cassiocintra.workspace_management.domain.exception.InviteNotPendingException;
+import io.github.cassiocintra.workspace_management.domain.exception.InviteNotFoundException;
+import java.util.List;
 import io.github.cassiocintra.workspace_management.adapter.in.web.config.SecurityConfig;
 import io.github.cassiocintra.workspace_management.adapter.in.web.GlobalExceptionHandler;
 import io.github.cassiocintra.workspace_management.adapter.in.web.filter.CorrelatorFilter;
@@ -35,7 +44,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(InviteController.class)
-@Import({SecurityConfig.class, GlobalExceptionHandler.class, CorrelatorFilter.class, TenantExtractorFilter.class, WorkspaceMembershipFilter.class})
+@Import({SecurityConfig.class, MethodSecurityConfig.class, GlobalExceptionHandler.class, CorrelatorFilter.class, TenantExtractorFilter.class, WorkspaceMembershipFilter.class})
 class InviteControllerTest {
 
     @Autowired
@@ -49,7 +58,7 @@ class InviteControllerTest {
 
     @BeforeEach
     void setUp() {
-        when(checkMembership.isMember(any(), any())).thenReturn(true);
+        when(checkMembership.findRole(any(), any())).thenReturn(Optional.of(WorkspaceRole.ADMIN));
     }
 
     private final ObjectMapper objectMapper = new ObjectMapper()
@@ -109,5 +118,73 @@ class InviteControllerTest {
                                 new CreateInviteRequest("bob@example.com", WorkspaceRole.EDITOR))))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409));
+    }
+
+    @Test
+    @WithMockUser
+    void shouldListPendingInvitesWithoutExposingToken() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(inviteUseCase.listPendingInvites(id)).thenReturn(List.of(invite()));
+
+        mockMvc.perform(get("/workspaces/{id}/invites", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].email").value("bob@example.com"))
+                .andExpect(jsonPath("$[0].expiresAt").exists())
+                .andExpect(jsonPath("$[0].token").doesNotExist());
+    }
+
+    @Test
+    @WithMockUser
+    void shouldResendInviteAndReturn200() throws Exception {
+        UUID id = UUID.randomUUID();
+        Invite invite = invite();
+        when(inviteUseCase.resendInvite(id, invite.getId())).thenReturn(invite);
+
+        mockMvc.perform(post("/workspaces/{id}/invites/{inviteId}/resend", id, invite.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(invite.getId().toString()));
+    }
+
+    @Test
+    @WithMockUser
+    void shouldReturn409WhenResendingInviteThatIsNotPending() throws Exception {
+        UUID inviteId = UUID.randomUUID();
+        when(inviteUseCase.resendInvite(any(), any())).thenThrow(InviteNotPendingException.notPending(inviteId));
+
+        mockMvc.perform(post("/workspaces/{id}/invites/{inviteId}/resend", UUID.randomUUID(), inviteId))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    @WithMockUser
+    void shouldRevokeInviteAndReturn204() throws Exception {
+        UUID id = UUID.randomUUID();
+        UUID inviteId = UUID.randomUUID();
+
+        mockMvc.perform(delete("/workspaces/{id}/invites/{inviteId}", id, inviteId))
+                .andExpect(status().isNoContent());
+
+        verify(inviteUseCase).revokeInvite(id, inviteId);
+    }
+
+    @Test
+    @WithMockUser
+    void shouldReturn404WhenRevokingUnknownInvite() throws Exception {
+        UUID inviteId = UUID.randomUUID();
+        doThrow(InviteNotFoundException.notFound(inviteId)).when(inviteUseCase).revokeInvite(any(), any());
+
+        mockMvc.perform(delete("/workspaces/{id}/invites/{inviteId}", UUID.randomUUID(), inviteId))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser
+    void shouldListInvitePastItsExpirationAsExpired() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(inviteUseCase.listPendingInvites(id)).thenReturn(List.of(invite().renewUntil(Instant.now().minusSeconds(60))));
+
+        mockMvc.perform(get("/workspaces/{id}/invites", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].status").value("EXPIRED"));
     }
 }

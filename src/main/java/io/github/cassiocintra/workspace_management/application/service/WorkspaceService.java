@@ -1,5 +1,7 @@
 package io.github.cassiocintra.workspace_management.application.service;
 
+import io.github.cassiocintra.workspace_management.domain.workspace.LastAdminPolicy;
+import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceMembership;
 import io.github.cassiocintra.workspace_management.application.TenantContext;
 import io.github.cassiocintra.workspace_management.application.port.in.WorkspaceUseCase;
 import io.github.cassiocintra.workspace_management.application.port.out.WorkspaceMemberRepository;
@@ -71,17 +73,32 @@ public class WorkspaceService implements WorkspaceUseCase {
         requireWorkspaceExists(command.workspaceId());
         WorkspaceMember member = workspaceMemberRepository.findByUserId(command.userId())
                 .orElseThrow(() -> MemberNotFoundException.notFound(command.userId()));
+        if (command.role() != WorkspaceRole.ADMIN) {
+            LastAdminPolicy.requireAnotherAdmin(workspaceMemberRepository.findAdminsForUpdate(), command.userId());
+        }
         workspaceMemberRepository.save(member.withRole(command.role()));
     }
 
     @Override
     public void removeMember(RemoveMemberCommand command) {
         requireWorkspaceExists(command.workspaceId());
+        LastAdminPolicy.requireAnotherAdmin(workspaceMemberRepository.findAdminsForUpdate(), command.userId());
         workspaceMemberRepository.deleteByUserId(command.userId());
     }
 
     private void requireWorkspaceExists(UUID workspaceId) {
         workspaceRepository.findById(workspaceId)
                 .orElseThrow(() -> WorkspaceNotFoundException.notFound(workspaceId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<WorkspaceMembership> listUserWorkspaces(String userId) {
+        return workspaceMemberRepository.findMembershipsByUserId(userId);
+    }
+
+    @Override
+    public void registerAccess(UUID workspaceId, String userId) {
+        workspaceMemberRepository.updateLastAccessedAt(workspaceId, userId, Instant.now());
     }
 }

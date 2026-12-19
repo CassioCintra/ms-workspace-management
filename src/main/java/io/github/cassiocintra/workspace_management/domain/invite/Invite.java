@@ -20,9 +20,32 @@ public class Invite {
     private Instant createdAt;
 
     public Invite accept() {
+        return with(InviteStatus.ACCEPTED, expiresAt);
+    }
+
+    public Invite revoke() {
+        return with(InviteStatus.REVOKED, expiresAt);
+    }
+
+    public Invite renewUntil(Instant newExpiresAt) {
+        return with(status, newExpiresAt);
+    }
+
+    public Invite withRole(WorkspaceRole newRole) {
+        return Invite.builder()
+                .id(id).email(email).role(newRole).token(token)
+                .expiresAt(expiresAt).status(status)
+                .createdAt(createdAt).build();
+    }
+
+    private Invite with(InviteStatus newStatus, Instant newExpiresAt) {
         return Invite.builder()
                 .id(id).email(email).role(role).token(token)
-                .expiresAt(expiresAt).status(InviteStatus.ACCEPTED)
+                .expiresAt(newExpiresAt).status(newStatus)
                 .createdAt(createdAt).build();
+    }
+
+    public InviteStatus statusAt(Instant now) {
+        return status == InviteStatus.PENDING && expiresAt.isBefore(now) ? InviteStatus.EXPIRED : status;
     }
 }

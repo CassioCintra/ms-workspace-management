@@ -1,5 +1,7 @@
 package io.github.cassiocintra.workspace_management.adapter.in.web.workspace;
 
+import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceRole;
+import io.github.cassiocintra.workspace_management.adapter.in.web.security.MinimumRole;
 import io.github.cassiocintra.workspace_management.adapter.in.web.request.ChangeRoleRequest;
 import io.github.cassiocintra.workspace_management.adapter.in.web.request.CreateWorkspaceRequest;
 import io.github.cassiocintra.workspace_management.adapter.in.web.response.WorkspaceMemberResponse;
@@ -49,6 +51,7 @@ public class WorkspaceController {
                 .toList();
     }
 
+    @MinimumRole(WorkspaceRole.ADMIN)
     @PatchMapping("/{id}/members/{userId}/role")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changeMemberRole(@PathVariable UUID id,
@@ -58,6 +61,7 @@ public class WorkspaceController {
                 new WorkspaceUseCase.ChangeMemberRoleCommand(id, userId, request.role()));
     }
 
+    @MinimumRole(WorkspaceRole.ADMIN)
     @DeleteMapping("/{id}/members/{userId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void removeMember(@PathVariable UUID id, @PathVariable String userId) {

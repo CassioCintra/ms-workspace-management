@@ -1,5 +1,6 @@
 package io.github.cassiocintra.workspace_management.application.port.in;
 
+import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceMembership;
 import io.github.cassiocintra.workspace_management.domain.workspace.Workspace;
 import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceMember;
 import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceRole;
@@ -22,4 +23,8 @@ public interface WorkspaceUseCase {
     void changeMemberRole(ChangeMemberRoleCommand command);
 
     void removeMember(RemoveMemberCommand command);
+
+    List<WorkspaceMembership> listUserWorkspaces(String userId);
+
+    void registerAccess(UUID workspaceId, String userId);
 }
