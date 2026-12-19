@@ -1,5 +1,6 @@
 package io.github.cassiocintra.workspace_management.adapter.in.web.workspace;
 
+import io.github.cassiocintra.workspace_management.adapter.in.web.response.UserRoleResponse;
 import io.github.cassiocintra.workspace_management.adapter.in.web.response.UserWorkspaceResponse;
 import io.github.cassiocintra.workspace_management.application.TenantContext;
 import io.github.cassiocintra.workspace_management.application.port.in.WorkspaceUseCase;
@@ -27,6 +28,11 @@ public class UserWorkspaceController {
         return workspaceUseCase.listUserWorkspaces(TenantContext.getUserId()).stream()
                 .map(UserWorkspaceResponse::from)
                 .toList();
+    }
+
+    @GetMapping("/workspaces/{id}/me")
+    public UserRoleResponse getUserRole(@PathVariable UUID id) {
+        return new UserRoleResponse(id, TenantContext.getWorkspaceRole());
     }
 
     @PostMapping("/workspaces/{id}/access")

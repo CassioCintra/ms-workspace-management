@@ -1,9 +1,12 @@
 package io.github.cassiocintra.workspace_management.application;
 
+import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceRole;
+
 public class TenantContext {
 
     private static final ThreadLocal<String> USER_ID = new ThreadLocal<>();
     private static final ThreadLocal<String> WORKSPACE_ID = new ThreadLocal<>();
+    private static final ThreadLocal<WorkspaceRole> WORKSPACE_ROLE = new ThreadLocal<>();
     private static final ThreadLocal<String> USER_EMAIL = new ThreadLocal<>();
     private static final ThreadLocal<String> USER_NAME = new ThreadLocal<>();
 
@@ -25,6 +28,14 @@ public class TenantContext {
         return WORKSPACE_ID.get();
     }
 
+    public static void setWorkspaceRole(WorkspaceRole role) {
+        WORKSPACE_ROLE.set(role);
+    }
+
+    public static WorkspaceRole getWorkspaceRole() {
+        return WORKSPACE_ROLE.get();
+    }
+
     public static void setUserEmail(String email) {
         USER_EMAIL.set(email);
     }
@@ -44,6 +55,7 @@ public class TenantContext {
     public static void clear() {
         USER_ID.remove();
         WORKSPACE_ID.remove();
+        WORKSPACE_ROLE.remove();
         USER_EMAIL.remove();
         USER_NAME.remove();
     }

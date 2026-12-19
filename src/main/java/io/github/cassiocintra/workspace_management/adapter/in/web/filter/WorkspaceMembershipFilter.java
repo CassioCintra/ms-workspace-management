@@ -15,19 +15,22 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 @Slf4j
 @Component
 public class WorkspaceMembershipFilter extends OncePerRequestFilter {
 
-    private static final Pattern WORKSPACE_PATH = Pattern.compile("^/workspaces/([0-9a-f\\-]{36})/.*");
+    private static final String WORKSPACE_ID_CLAIM = "workspace_id";
+    private static final RequestMatcher WORKSPACE_ROUTES =
+            PathPatternRequestMatcher.withDefaults().matcher("/workspaces/{id}/**");
 
     private final CheckWorkspaceMembershipUseCase checkMembership;
 
@@ -39,11 +42,20 @@ public class WorkspaceMembershipFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
-        String path = request.getRequestURI().substring(request.getContextPath().length());
-        Matcher matcher = WORKSPACE_PATH.matcher(path);
+        RequestMatcher.MatchResult route = WORKSPACE_ROUTES.matcher(request);
 
-        if (matcher.matches()) {
-            UUID workspaceId = UUID.fromString(matcher.group(1));
+        if (route.isMatch()) {
+            Optional<UUID> requestedWorkspace = parseWorkspaceId(route.getVariables().get("id"));
+            if (requestedWorkspace.isEmpty()) {
+                response.sendError(HttpStatus.BAD_REQUEST.value(), "Invalid workspace id");
+                return;
+            }
+            UUID workspaceId = requestedWorkspace.get();
+            if (isTokenOfAnotherWorkspace(workspaceId)) {
+                log.warn("Token issued for another workspace [workspaceId={}]", workspaceId);
+                response.sendError(HttpStatus.FORBIDDEN.value(), "Token issued for another workspace");
+                return;
+            }
             String userId = TenantContext.getUserId();
             if (userId == null) {
                 Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -60,6 +72,7 @@ public class WorkspaceMembershipFilter extends OncePerRequestFilter {
             }
 
             TenantContext.setWorkspaceId(workspaceId.toString());
+            TenantContext.setWorkspaceRole(role.get());
             grantRole(role.get());
         }
 
@@ -71,6 +84,20 @@ public class WorkspaceMembershipFilter extends OncePerRequestFilter {
         String method = request.getMethod();
         String path = request.getRequestURI().substring(request.getContextPath().length());
         return HttpMethod.POST.matches(method) && "/workspaces".equals(path);
+    }
+
+    private static Optional<UUID> parseWorkspaceId(String value) {
+        try {
+            return Optional.of(UUID.fromString(value));
+        } catch (IllegalArgumentException ex) {
+            return Optional.empty();
+        }
+    }
+
+    private static boolean isTokenOfAnotherWorkspace(UUID workspaceId) {
+        return SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken jwt
+                && jwt.getToken().hasClaim(WORKSPACE_ID_CLAIM)
+                && !workspaceId.toString().equals(jwt.getToken().getClaimAsString(WORKSPACE_ID_CLAIM));
     }
 
     private void grantRole(WorkspaceRole role) {
