@@ -12,6 +12,7 @@ import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceRol
 import io.github.cassiocintra.workspace_management.domain.exception.MemberNotFoundException;
 import io.github.cassiocintra.workspace_management.domain.exception.WorkspaceNotFoundException;
 import io.github.cassiocintra.workspace_management.domain.exception.WorkspaceSlugAlreadyExistsException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,6 +20,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @Transactional
 public class WorkspaceService implements WorkspaceUseCase {
@@ -47,6 +49,7 @@ public class WorkspaceService implements WorkspaceUseCase {
                 .build();
 
         Workspace saved = workspaceRepository.save(workspace);
+        log.debug("Workspace persisted [workspaceId={}, slug={}]", saved.getId(), saved.getSlug());
 
         TenantContext.setWorkspaceId(saved.getId().toString());
 
@@ -57,6 +60,7 @@ public class WorkspaceService implements WorkspaceUseCase {
                 .role(WorkspaceRole.ADMIN)
                 .joinedAt(Instant.now())
                 .build());
+        log.debug("Member persisted [workspaceId={}, userId={}, role={}]", saved.getId(), command.ownerId(), WorkspaceRole.ADMIN);
 
         return saved;
     }
@@ -77,6 +81,7 @@ public class WorkspaceService implements WorkspaceUseCase {
             LastAdminPolicy.requireAnotherAdmin(workspaceMemberRepository.findAdminsForUpdate(), command.userId());
         }
         workspaceMemberRepository.save(member.withRole(command.role()));
+        log.debug("Member persisted [workspaceId={}, userId={}, role={}]", command.workspaceId(), command.userId(), command.role());
     }
 
     @Override
@@ -84,6 +89,7 @@ public class WorkspaceService implements WorkspaceUseCase {
         requireWorkspaceExists(command.workspaceId());
         LastAdminPolicy.requireAnotherAdmin(workspaceMemberRepository.findAdminsForUpdate(), command.userId());
         workspaceMemberRepository.deleteByUserId(command.userId());
+        log.debug("Member deleted [workspaceId={}, userId={}]", command.workspaceId(), command.userId());
     }
 
     private void requireWorkspaceExists(UUID workspaceId) {

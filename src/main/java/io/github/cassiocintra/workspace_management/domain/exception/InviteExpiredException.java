@@ -6,7 +6,7 @@ public class InviteExpiredException extends RuntimeException {
         super(message);
     }
 
-    public static InviteExpiredException expired(String token) {
-        return new InviteExpiredException("Invite has expired: " + token);
+    public static InviteExpiredException expired() {
+        return new InviteExpiredException("Invite has expired");
     }
 }

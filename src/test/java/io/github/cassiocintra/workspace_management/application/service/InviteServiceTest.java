@@ -162,6 +162,7 @@ class InviteServiceTest {
         verify(inviteRepository).save(captor.capture());
         assertThat(captor.getValue().getStatus()).isEqualTo(InviteStatus.REVOKED);
         verify(inviteTokenRepository).deleteByToken("token-1");
+        verify(inviteEventPublisher).publishRevoked(eq(captor.getValue()), eq(workspaceId), eq("user-1"), any(Instant.class));
     }
 
     @Test
@@ -172,7 +173,7 @@ class InviteServiceTest {
         assertThatThrownBy(() -> service.revokeInvite(workspaceId, inviteId))
                 .isInstanceOf(InviteNotFoundException.class);
 
-        verifyNoInteractions(inviteTokenRepository);
+        verifyNoInteractions(inviteTokenRepository, inviteEventPublisher);
     }
 
     @Test

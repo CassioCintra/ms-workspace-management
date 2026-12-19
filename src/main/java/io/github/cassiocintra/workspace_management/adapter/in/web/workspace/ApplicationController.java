@@ -10,6 +10,7 @@ import io.github.cassiocintra.workspace_management.application.port.in.Applicati
 import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceRole;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
+@Slf4j
 @RestController
 @RequestMapping("/workspaces/{id}/applications")
 @RequiredArgsConstructor
@@ -35,26 +37,36 @@ public class ApplicationController {
     @ResponseStatus(HttpStatus.CREATED)
     public ApplicationCredentialsResponse createApplication(@PathVariable UUID id,
                                                             @Valid @RequestBody CreateApplicationRequest request) {
-        return ApplicationCredentialsResponse.from(applicationUseCase.create(
+        log.info("Creating application [workspaceId={}, name={}]", id, request.name());
+        ApplicationCredentialsResponse response = ApplicationCredentialsResponse.from(applicationUseCase.create(
                 new CreateApplicationCommand(id, request.name(), TenantContext.getUserId())));
+        log.info("Application created [workspaceId={}, clientId={}]", id, response.clientId());
+        return response;
     }
 
     @MinimumRole(WorkspaceRole.ADMIN)
     @GetMapping
     public List<ApplicationResponse> listApplications(@PathVariable UUID id) {
+        log.debug("Listing applications [workspaceId={}]", id);
         return applicationUseCase.listActive(id).stream().map(ApplicationResponse::from).toList();
     }
 
     @MinimumRole(WorkspaceRole.ADMIN)
     @PostMapping("/{applicationId}/secret")
     public ApplicationCredentialsResponse renewSecret(@PathVariable UUID id, @PathVariable UUID applicationId) {
-        return ApplicationCredentialsResponse.from(applicationUseCase.renewSecret(id, applicationId));
+        log.info("Renewing application secret [workspaceId={}, applicationId={}]", id, applicationId);
+        ApplicationCredentialsResponse response =
+                ApplicationCredentialsResponse.from(applicationUseCase.renewSecret(id, applicationId));
+        log.info("Application secret renewed [workspaceId={}, applicationId={}]", id, applicationId);
+        return response;
     }
 
     @MinimumRole(WorkspaceRole.ADMIN)
     @DeleteMapping("/{applicationId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void revokeApplication(@PathVariable UUID id, @PathVariable UUID applicationId) {
+        log.info("Revoking application [workspaceId={}, applicationId={}]", id, applicationId);
         applicationUseCase.revoke(id, applicationId);
+        log.info("Application revoked [workspaceId={}, applicationId={}]", id, applicationId);
     }
 }

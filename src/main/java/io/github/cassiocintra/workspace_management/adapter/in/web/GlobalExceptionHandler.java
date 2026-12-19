@@ -30,7 +30,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InviteTokenNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleInviteTokenNotFound(InviteTokenNotFoundException ex, HttpServletRequest request) {
-        log.warn("Invite token not found [uri={}, message={}]", request.getRequestURI(), ex.getMessage());
+        log.warn("Invite token not found [uri={}, message={}]", LoggableUri.of(request), ex.getMessage());
         return ResponseEntity
                 .status(HttpStatus.NOT_FOUND)
                 .body(ErrorResponse.of(HttpStatus.NOT_FOUND, ex.getMessage(), request.getRequestURI()));
@@ -38,7 +38,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InviteNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleInviteNotFound(InviteNotFoundException ex, HttpServletRequest request) {
-        log.warn("Invite not found [uri={}, message={}]", request.getRequestURI(), ex.getMessage());
+        log.warn("Invite not found [uri={}, message={}]", LoggableUri.of(request), ex.getMessage());
         return ResponseEntity
                 .status(HttpStatus.NOT_FOUND)
                 .body(ErrorResponse.of(HttpStatus.NOT_FOUND, ex.getMessage(), request.getRequestURI()));
@@ -46,7 +46,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InviteNotPendingException.class)
     public ResponseEntity<ErrorResponse> handleInviteNotPending(InviteNotPendingException ex, HttpServletRequest request) {
-        log.warn("Invite not pending [uri={}, message={}]", request.getRequestURI(), ex.getMessage());
+        log.warn("Invite not pending [uri={}, message={}]", LoggableUri.of(request), ex.getMessage());
         return ResponseEntity
                 .status(HttpStatus.CONFLICT)
                 .body(ErrorResponse.of(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI()));
@@ -54,7 +54,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InviteExpiredException.class)
     public ResponseEntity<ErrorResponse> handleInviteExpired(InviteExpiredException ex, HttpServletRequest request) {
-        log.warn("Invite expired [uri={}, message={}]", request.getRequestURI(), ex.getMessage());
+        log.warn("Invite expired [uri={}, message={}]", LoggableUri.of(request), ex.getMessage());
         return ResponseEntity
                 .status(HttpStatus.GONE)
                 .body(ErrorResponse.of(HttpStatus.GONE, ex.getMessage(), request.getRequestURI()));
@@ -62,7 +62,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InviteEmailMismatchException.class)
     public ResponseEntity<ErrorResponse> handleInviteEmailMismatch(InviteEmailMismatchException ex, HttpServletRequest request) {
-        log.warn("Invite email mismatch [uri={}]", request.getRequestURI());
+        log.warn("Invite email mismatch [uri={}]", LoggableUri.of(request));
         return ResponseEntity
                 .status(HttpStatus.FORBIDDEN)
                 .body(ErrorResponse.of(HttpStatus.FORBIDDEN, ex.getMessage(), request.getRequestURI()));
@@ -70,7 +70,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InviteAlreadyPendingException.class)
     public ResponseEntity<ErrorResponse> handleInviteConflict(InviteAlreadyPendingException ex, HttpServletRequest request) {
-        log.warn("Invite conflict [uri={}, message={}]", request.getRequestURI(), ex.getMessage());
+        log.warn("Invite conflict [uri={}, message={}]", LoggableUri.of(request), ex.getMessage());
         return ResponseEntity
                 .status(HttpStatus.CONFLICT)
                 .body(ErrorResponse.of(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI()));
@@ -78,7 +78,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MemberNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleMemberNotFound(MemberNotFoundException ex, HttpServletRequest request) {
-        log.warn("Member not found [uri={}, message={}]", request.getRequestURI(), ex.getMessage());
+        log.warn("Member not found [uri={}, message={}]", LoggableUri.of(request), ex.getMessage());
         return ResponseEntity
                 .status(HttpStatus.NOT_FOUND)
                 .body(ErrorResponse.of(HttpStatus.NOT_FOUND, ex.getMessage(), request.getRequestURI()));
@@ -86,7 +86,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(LastAdminException.class)
     public ResponseEntity<ErrorResponse> handleLastAdmin(LastAdminException ex, HttpServletRequest request) {
-        log.warn("Workspace would lose its last admin [uri={}, message={}]", request.getRequestURI(), ex.getMessage());
+        log.warn("Workspace would lose its last admin [uri={}, message={}]", LoggableUri.of(request), ex.getMessage());
         return ResponseEntity
                 .status(HttpStatus.CONFLICT)
                 .body(ErrorResponse.of(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI()));
@@ -94,7 +94,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ApplicationNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleApplicationNotFound(ApplicationNotFoundException ex, HttpServletRequest request) {
-        log.warn("Application not found [uri={}, message={}]", request.getRequestURI(), ex.getMessage());
+        log.warn("Application not found [uri={}, message={}]", LoggableUri.of(request), ex.getMessage());
         return ResponseEntity
                 .status(HttpStatus.NOT_FOUND)
                 .body(ErrorResponse.of(HttpStatus.NOT_FOUND, ex.getMessage(), request.getRequestURI()));
@@ -102,7 +102,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ApplicationNameAlreadyExistsException.class)
     public ResponseEntity<ErrorResponse> handleApplicationNameConflict(ApplicationNameAlreadyExistsException ex, HttpServletRequest request) {
-        log.warn("Application name conflict [uri={}, message={}]", request.getRequestURI(), ex.getMessage());
+        log.warn("Application name conflict [uri={}, message={}]", LoggableUri.of(request), ex.getMessage());
         return ResponseEntity
                 .status(HttpStatus.CONFLICT)
                 .body(ErrorResponse.of(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI()));
@@ -110,7 +110,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ServiceUnavailableException.class)
     public ResponseEntity<ErrorResponse> handleServiceUnavailable(ServiceUnavailableException ex, HttpServletRequest request) {
-        log.error("Service unavailable [uri={}, message={}]", request.getRequestURI(), ex.getMessage(), ex);
+        log.error("Service unavailable [uri={}, message={}]", LoggableUri.of(request), ex.getMessage(), ex);
         return ResponseEntity
                 .status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(ErrorResponse.of(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request.getRequestURI()));
@@ -118,7 +118,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
-        log.warn("Access denied [uri={}, message={}]", request.getRequestURI(), ex.getMessage());
+        log.warn("Access denied [uri={}, message={}]", LoggableUri.of(request), ex.getMessage());
         return ResponseEntity
                 .status(HttpStatus.FORBIDDEN)
                 .body(ErrorResponse.of(HttpStatus.FORBIDDEN, ex.getMessage(), request.getRequestURI()));
@@ -126,7 +126,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(WorkspaceNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFound(WorkspaceNotFoundException ex, HttpServletRequest request) {
-        log.warn("Workspace not found [uri={}, message={}]", request.getRequestURI(), ex.getMessage());
+        log.warn("Workspace not found [uri={}, message={}]", LoggableUri.of(request), ex.getMessage());
         return ResponseEntity
                 .status(HttpStatus.NOT_FOUND)
                 .body(ErrorResponse.of(HttpStatus.NOT_FOUND, ex.getMessage(), request.getRequestURI()));
@@ -134,7 +134,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(WorkspaceSlugAlreadyExistsException.class)
     public ResponseEntity<ErrorResponse> handleSlugConflict(WorkspaceSlugAlreadyExistsException ex, HttpServletRequest request) {
-        log.warn("Workspace slug conflict [uri={}, message={}]", request.getRequestURI(), ex.getMessage());
+        log.warn("Workspace slug conflict [uri={}, message={}]", LoggableUri.of(request), ex.getMessage());
         return ResponseEntity
                 .status(HttpStatus.CONFLICT)
                 .body(ErrorResponse.of(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI()));
@@ -142,7 +142,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({HttpMessageNotReadableException.class, TypeMismatchException.class})
     public ResponseEntity<ErrorResponse> handleMalformedRequest(Exception ex, HttpServletRequest request) {
-        log.warn("Malformed request [uri={}, message={}]", request.getRequestURI(), ex.getMessage());
+        log.warn("Malformed request [uri={}, message={}]", LoggableUri.of(request), ex.getMessage());
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
                 .body(ErrorResponse.of(HttpStatus.BAD_REQUEST, "The request body or parameters are malformed.", request.getRequestURI()));
@@ -152,12 +152,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleUnexpected(Throwable ex, HttpServletRequest request) {
         if (ex instanceof org.springframework.web.ErrorResponse error && error.getStatusCode().is4xxClientError()) {
             var status = HttpStatus.valueOf(error.getStatusCode().value());
-            log.warn("Request rejected [uri={}, status={}]", request.getRequestURI(), status.value());
+            log.warn("Request rejected [uri={}, status={}]", LoggableUri.of(request), status.value());
             return ResponseEntity
                     .status(status)
                     .body(ErrorResponse.of(status, error.getBody().getDetail(), request.getRequestURI()));
         }
-        log.error("Unexpected error [uri={}]", request.getRequestURI(), ex);
+        log.error("Unexpected error [uri={}]", LoggableUri.of(request), ex);
         return ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ErrorResponse.of(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred.", request.getRequestURI()));
