@@ -19,7 +19,6 @@ public class MethodSecurityConfig {
                 .build();
     }
 
-    /** Resolves the {value} placeholder of MinimumRole. */
     @Bean
     static AnnotationTemplateExpressionDefaults annotationTemplateExpressionDefaults() {
         return new AnnotationTemplateExpressionDefaults();

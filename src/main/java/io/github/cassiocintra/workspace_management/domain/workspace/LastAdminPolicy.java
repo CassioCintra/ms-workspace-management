@@ -4,7 +4,6 @@ import io.github.cassiocintra.workspace_management.domain.exception.LastAdminExc
 
 import java.util.List;
 
-/** A workspace must always keep at least one ADMIN. */
 public final class LastAdminPolicy {
 
     private LastAdminPolicy() {}

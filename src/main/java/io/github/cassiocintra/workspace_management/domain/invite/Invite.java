@@ -45,7 +45,6 @@ public class Invite {
                 .createdAt(createdAt).build();
     }
 
-    /** Status at the given moment: a pending invite past its expiration is expired. */
     public InviteStatus statusAt(Instant now) {
         return status == InviteStatus.PENDING && expiresAt.isBefore(now) ? InviteStatus.EXPIRED : status;
     }

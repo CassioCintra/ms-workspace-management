@@ -6,6 +6,5 @@ import java.util.UUID;
 
 public interface CheckWorkspaceMembershipUseCase {
 
-    /** Role of the user in the workspace, or empty when the user is not a member. */
     Optional<WorkspaceRole> findRole(UUID workspaceId, String userId);
 }

@@ -5,7 +5,6 @@ import lombok.Getter;
 
 import java.time.Instant;
 
-/** A workspace as seen by one of its members. */
 @Getter
 @Builder
 public class WorkspaceMembership {

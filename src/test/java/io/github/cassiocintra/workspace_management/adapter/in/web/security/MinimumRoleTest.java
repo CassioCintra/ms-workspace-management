@@ -48,7 +48,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import({SecurityConfig.class, MethodSecurityConfig.class, GlobalExceptionHandler.class, CorrelatorFilter.class, TenantExtractorFilter.class, WorkspaceMembershipFilter.class})
 class MinimumRoleTest {
 
-    /** Write routes that any member may call. */
     private static final Set<String> OPEN_TO_MEMBERS = Set.of("/workspaces/{id}/access");
 
     @Autowired MockMvc mockMvc;

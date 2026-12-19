@@ -21,7 +21,6 @@ public interface WorkspaceMemberRepository {
 
     Optional<WorkspaceRole> findRole(UUID workspaceId, String userId);
 
-    /** Admins of the current workspace, locked until the transaction ends. */
     List<WorkspaceMember> findAdminsForUpdate();
 
     List<WorkspaceMembership> findMembershipsByUserId(String userId);
