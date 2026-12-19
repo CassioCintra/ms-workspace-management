@@ -68,7 +68,7 @@ class InviteServiceTest {
     @Test
     void shouldCreateInviteAndSendEmailAndPublishEvent() {
         when(workspaceRepository.findById(workspaceId)).thenReturn(Optional.of(workspace()));
-        when(inviteRepository.existsByEmailAndStatus("bob@example.com", InviteStatus.PENDING)).thenReturn(false);
+        when(inviteRepository.findByEmailAndStatus("bob@example.com", InviteStatus.PENDING)).thenReturn(Optional.empty());
         when(inviteRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         Invite result = service.createInvite(new CreateInviteCommand(workspaceId, "bob@example.com", WorkspaceRole.EDITOR));
@@ -97,7 +97,8 @@ class InviteServiceTest {
     @Test
     void shouldThrowWhenPendingInviteAlreadyExists() {
         when(workspaceRepository.findById(workspaceId)).thenReturn(Optional.of(workspace()));
-        when(inviteRepository.existsByEmailAndStatus("bob@example.com", InviteStatus.PENDING)).thenReturn(true);
+        when(inviteRepository.findByEmailAndStatus("bob@example.com", InviteStatus.PENDING))
+                .thenReturn(Optional.of(invite(InviteStatus.PENDING, Instant.now().plusSeconds(60))));
 
         assertThatThrownBy(() -> service.createInvite(
                 new CreateInviteCommand(workspaceId, "bob@example.com", WorkspaceRole.EDITOR)))
@@ -172,5 +173,31 @@ class InviteServiceTest {
                 .isInstanceOf(InviteNotFoundException.class);
 
         verifyNoInteractions(inviteTokenRepository);
+    }
+
+    @Test
+    void shouldRenewExpiredInviteWithNewRoleWhenInvitingSameEmailAgain() {
+        Invite expired = invite(InviteStatus.PENDING, Instant.now().minusSeconds(60));
+        when(workspaceRepository.findById(workspaceId)).thenReturn(Optional.of(workspace()));
+        when(inviteRepository.findByEmailAndStatus("bob@example.com", InviteStatus.PENDING)).thenReturn(Optional.of(expired));
+        lenient().when(inviteRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        Invite result = service.createInvite(new CreateInviteCommand(workspaceId, "bob@example.com", WorkspaceRole.VIEWER));
+
+        assertThat(result.getId()).isEqualTo(expired.getId());
+        assertThat(result.getRole()).isEqualTo(WorkspaceRole.VIEWER);
+        assertThat(result.getExpiresAt()).isAfter(Instant.now().plusSeconds(71 * 3600));
+        verify(emailPort).sendInvite(eq(result), eq("Acme"), any());
+        verify(inviteEventPublisher).publish(result, workspaceId, "user-1");
+    }
+
+    @Test
+    void shouldReportExpiredStatusInInviteInfo() {
+        when(inviteTokenRepository.findWorkspaceIdByToken("token-1")).thenReturn(Optional.of(workspaceId));
+        when(inviteRepository.findByToken("token-1"))
+                .thenReturn(Optional.of(invite(InviteStatus.PENDING, Instant.now().minusSeconds(60))));
+        when(workspaceRepository.findById(workspaceId)).thenReturn(Optional.of(workspace()));
+
+        assertThat(service.getInviteInfo("token-1").status()).isEqualTo(InviteStatus.EXPIRED);
     }
 }

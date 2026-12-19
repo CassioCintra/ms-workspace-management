@@ -59,7 +59,7 @@ public class AcceptInviteService implements AcceptInviteUseCase {
             throw InviteTokenNotFoundException.notFound(command.token());
         }
 
-        if (invite.getExpiresAt().isBefore(Instant.now())) {
+        if (invite.statusAt(Instant.now()) == InviteStatus.EXPIRED) {
             log.warn("Invite expired [token={}, expiredAt={}]", command.token(), invite.getExpiresAt());
             throw InviteExpiredException.expired(command.token());
         }

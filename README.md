@@ -153,7 +153,8 @@ Fluxo completo:
    - Token UUID gerado, salvo em `invites` e `invite_tokens`
    - E-mail HTML enviado via Resend com link para o frontend: `{frontend-url}/invites/{token}`
    - Evento `user.invited` publicado no Kafka
-   - Convite expira em **72 horas**; duplicata PENDING para mesmo e-mail retorna HTTP 409
+   - Convite expira em **72 horas**. Vencido, aparece como `EXPIRED` nas respostas: o status é calculado na leitura, e o banco mantém `PENDING`
+   - Convidar de novo um e-mail com convite vencido renova o convite (novo papel, mesmo link); com convite ainda válido, recebe `409`
 
 2. **Convidado abre o link** → `GET /invites/{token}/info` (público)
    - Frontend exibe workspace, papel e expiração

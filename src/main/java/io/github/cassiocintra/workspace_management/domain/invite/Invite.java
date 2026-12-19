@@ -31,10 +31,22 @@ public class Invite {
         return with(status, newExpiresAt);
     }
 
+    public Invite withRole(WorkspaceRole newRole) {
+        return Invite.builder()
+                .id(id).email(email).role(newRole).token(token)
+                .expiresAt(expiresAt).status(status)
+                .createdAt(createdAt).build();
+    }
+
     private Invite with(InviteStatus newStatus, Instant newExpiresAt) {
         return Invite.builder()
                 .id(id).email(email).role(role).token(token)
                 .expiresAt(newExpiresAt).status(newStatus)
                 .createdAt(createdAt).build();
+    }
+
+    /** Status at the given moment: a pending invite past its expiration is expired. */
+    public InviteStatus statusAt(Instant now) {
+        return status == InviteStatus.PENDING && expiresAt.isBefore(now) ? InviteStatus.EXPIRED : status;
     }
 }

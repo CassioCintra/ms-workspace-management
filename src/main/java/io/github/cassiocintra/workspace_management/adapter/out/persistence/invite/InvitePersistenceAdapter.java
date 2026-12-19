@@ -31,8 +31,9 @@ public class InvitePersistenceAdapter implements InviteRepository {
     }
 
     @Override
-    public boolean existsByEmailAndStatus(String email, InviteStatus status) {
-        return jpaRepository.existsByWorkspaceIdAndEmailAndStatus(workspaceId(), email, status);
+    public Optional<Invite> findByEmailAndStatus(String email, InviteStatus status) {
+        return jpaRepository.findFirstByWorkspaceIdAndEmailAndStatusOrderByCreatedAtDesc(workspaceId(), email, status)
+                .map(InviteEntity::toDomain);
     }
 
     private UUID workspaceId() {

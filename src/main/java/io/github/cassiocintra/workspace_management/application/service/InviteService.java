@@ -55,23 +55,9 @@ public class InviteService implements InviteUseCase {
         Workspace workspace = workspaceRepository.findById(command.workspaceId())
                 .orElseThrow(() -> WorkspaceNotFoundException.notFound(command.workspaceId()));
 
-        if (inviteRepository.existsByEmailAndStatus(command.email(), InviteStatus.PENDING)) {
-            log.warn("Duplicate invite attempt [workspaceId={}, email={}]", command.workspaceId(), command.email());
-            throw InviteAlreadyPendingException.alreadyPending(command.email());
-        }
-
-        Invite invite = Invite.builder()
-                .id(UUID.randomUUID())
-                .email(command.email())
-                .role(command.role())
-                .token(UUID.randomUUID().toString())
-                .expiresAt(newExpiration())
-                .status(InviteStatus.PENDING)
-                .createdAt(Instant.now())
-                .build();
-
-        Invite saved = inviteRepository.save(invite);
-        inviteTokenRepository.save(command.workspaceId(), saved.getToken());
+        Invite saved = inviteRepository.findByEmailAndStatus(command.email(), InviteStatus.PENDING)
+                .map(pending -> renewExpiredInvite(pending, command))
+                .orElseGet(() -> saveNewInvite(command));
         log.debug("Invite persisted [inviteId={}, token={}]", saved.getId(), saved.getToken());
 
         emailPort.sendInvite(saved, workspace.getName(), TenantContext.getUserName());
@@ -104,7 +90,7 @@ public class InviteService implements InviteUseCase {
                 invite.getEmail(), workspace.getName(), invite.getRole(), invite.getStatus());
 
         return new InviteInfo(invite.getEmail(), workspace.getName(), invite.getRole(),
-                invite.getExpiresAt(), invite.getStatus());
+                invite.getExpiresAt(), invite.statusAt(Instant.now()));
     }
 
     @Override
@@ -133,6 +119,28 @@ public class InviteService implements InviteUseCase {
         inviteTokenRepository.deleteByToken(invite.getToken());
         log.info("Invite revoked [inviteId={}, workspaceId={}, revokedBy={}]",
                 inviteId, workspaceId, TenantContext.getUserId());
+    }
+
+    private Invite renewExpiredInvite(Invite pending, CreateInviteCommand command) {
+        if (pending.statusAt(Instant.now()) != InviteStatus.EXPIRED) {
+            log.warn("Duplicate invite attempt [workspaceId={}, email={}]", command.workspaceId(), command.email());
+            throw InviteAlreadyPendingException.alreadyPending(command.email());
+        }
+        return inviteRepository.save(pending.withRole(command.role()).renewUntil(newExpiration()));
+    }
+
+    private Invite saveNewInvite(CreateInviteCommand command) {
+        Invite saved = inviteRepository.save(Invite.builder()
+                .id(UUID.randomUUID())
+                .email(command.email())
+                .role(command.role())
+                .token(UUID.randomUUID().toString())
+                .expiresAt(newExpiration())
+                .status(InviteStatus.PENDING)
+                .createdAt(Instant.now())
+                .build());
+        inviteTokenRepository.save(command.workspaceId(), saved.getToken());
+        return saved;
     }
 
     private Invite requirePendingInvite(UUID inviteId) {

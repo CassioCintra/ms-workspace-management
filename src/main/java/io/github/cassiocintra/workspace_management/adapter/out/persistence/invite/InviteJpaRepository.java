@@ -12,7 +12,7 @@ public interface InviteJpaRepository extends JpaRepository<InviteEntity, UUID> {
 
     Optional<InviteEntity> findByToken(String token);
 
-    boolean existsByWorkspaceIdAndEmailAndStatus(UUID workspaceId, String email, InviteStatus status);
+    Optional<InviteEntity> findFirstByWorkspaceIdAndEmailAndStatusOrderByCreatedAtDesc(UUID workspaceId, String email, InviteStatus status);
 
     Optional<InviteEntity> findByWorkspaceIdAndId(UUID workspaceId, UUID id);
 

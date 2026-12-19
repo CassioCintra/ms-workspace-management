@@ -176,4 +176,15 @@ class InviteControllerTest {
         mockMvc.perform(delete("/workspaces/{id}/invites/{inviteId}", UUID.randomUUID(), inviteId))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    @WithMockUser
+    void shouldListInvitePastItsExpirationAsExpired() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(inviteUseCase.listPendingInvites(id)).thenReturn(List.of(invite().renewUntil(Instant.now().minusSeconds(60))));
+
+        mockMvc.perform(get("/workspaces/{id}/invites", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].status").value("EXPIRED"));
+    }
 }

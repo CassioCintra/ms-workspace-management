@@ -84,15 +84,15 @@ class InvitePersistenceAdapterTest {
     }
 
     @Test
-    void shouldReturnTrueWhenPendingInviteExistsForEmail() {
+    void shouldFindPendingInviteByEmail() {
         adapter.save(invite("bob@example.com", UUID.randomUUID().toString()));
 
-        assertThat(adapter.existsByEmailAndStatus("bob@example.com", InviteStatus.PENDING)).isTrue();
+        assertThat(adapter.findByEmailAndStatus("bob@example.com", InviteStatus.PENDING)).isPresent();
     }
 
     @Test
-    void shouldReturnFalseWhenNoPendingInviteForEmail() {
-        assertThat(adapter.existsByEmailAndStatus("ghost@example.com", InviteStatus.PENDING)).isFalse();
+    void shouldReturnEmptyWhenNoPendingInviteForEmail() {
+        assertThat(adapter.findByEmailAndStatus("ghost@example.com", InviteStatus.PENDING)).isEmpty();
     }
 
     @Test

@@ -13,7 +13,7 @@ public interface InviteRepository {
 
     Optional<Invite> findByToken(String token);
 
-    boolean existsByEmailAndStatus(String email, InviteStatus status);
+    Optional<Invite> findByEmailAndStatus(String email, InviteStatus status);
 
     Optional<Invite> findById(UUID id);
 
