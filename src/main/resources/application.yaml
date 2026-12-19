@@ -28,6 +28,16 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUERURI:http://localhost:9000}
+      client:
+        registration:
+          ms-auth:
+            client-id: ${MS_AUTH_CLIENT_ID:ms-workspace-management}
+            client-secret: ${MS_AUTH_CLIENT_SECRET:ms-workspace-management-secret}
+            authorization-grant-type: client_credentials
+            scope: applications:manage
+        provider:
+          ms-auth:
+            token-uri: ${MS_AUTH_URL:http://localhost:9000}/oauth2/token
   kafka:
     bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAPSERVERS:localhost:9094}
   mail:
@@ -47,6 +57,11 @@ spring:
 #          auth: false
 #          starttls:
 #            enable: false
+
+services:
+  ms-auth-url: ${MS_AUTH_URL:http://localhost:9000}
+  feature-flags-url: ${FEATURE_FLAGS_URL:http://localhost:8081/feature-flag/v1}
+  timeout: 3s
 
 users:
   kafka:
