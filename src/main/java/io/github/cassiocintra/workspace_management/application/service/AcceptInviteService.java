@@ -14,6 +14,8 @@ import io.github.cassiocintra.workspace_management.domain.exception.InviteEmailM
 import io.github.cassiocintra.workspace_management.domain.exception.InviteExpiredException;
 import io.github.cassiocintra.workspace_management.domain.exception.InviteTokenNotFoundException;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,36 +44,17 @@ public class AcceptInviteService implements AcceptInviteUseCase {
         log.info("Accepting invite [token={}, userId={}, userEmail={}]",
                 command.token(), TenantContext.getUserId(), TenantContext.getUserEmail());
 
-        UUID workspaceId = inviteTokenRepository.findWorkspaceIdByToken(command.token())
-                .orElseThrow(() -> {
-                    log.warn("Invite token not found or already used [token={}]", command.token());
-                    return InviteTokenNotFoundException.notFound(command.token());
-                });
+        UUID workspaceId = getWorkspaceId(command);
 
-        TenantContext.setWorkspaceId(workspaceId.toString());
-        log.debug("Workspace resolved from token [workspaceId={}]", workspaceId);
+        Invite invite = getInvite(command);
 
-        Invite invite = inviteRepository.findByToken(command.token())
-                .orElseThrow(() -> InviteTokenNotFoundException.notFound(command.token()));
-
-        if (invite.getStatus() != InviteStatus.PENDING) {
-            log.warn("Invite already used or expired [token={}, status={}]", command.token(), invite.getStatus());
-            throw InviteTokenNotFoundException.notFound(command.token());
-        }
-
-        if (invite.statusAt(Instant.now()) == InviteStatus.EXPIRED) {
-            log.warn("Invite expired [token={}, expiredAt={}]", command.token(), invite.getExpiresAt());
-            throw InviteExpiredException.expired(command.token());
-        }
-
-        String jwtEmail = TenantContext.getUserEmail();
-        if (jwtEmail != null && !jwtEmail.equalsIgnoreCase(invite.getEmail())) {
-            log.warn("Email mismatch on invite accept [jwtEmail={}, inviteEmail={}]", jwtEmail, invite.getEmail());
-            throw InviteEmailMismatchException.mismatch();
-        }
+        String jwtEmail = getJwtEmail(invite);
 
         if (invite.getRole() != WorkspaceRole.ADMIN) {
-            LastAdminPolicy.requireAnotherAdmin(workspaceMemberRepository.findAdminsForUpdate(), TenantContext.getUserId());
+            LastAdminPolicy.requireAnotherAdmin(
+                    workspaceMemberRepository.findAdminsForUpdate(),
+                    TenantContext.getUserId()
+            );
         }
         workspaceMemberRepository.save(WorkspaceMember.builder()
                 .userId(TenantContext.getUserId())
@@ -86,5 +69,42 @@ public class AcceptInviteService implements AcceptInviteUseCase {
 
         log.info("Invite accepted — member added [userId={}, workspaceId={}, role={}]",
                 TenantContext.getUserId(), workspaceId, invite.getRole());
+    }
+
+    private static @Nullable String getJwtEmail(Invite invite) {
+        String jwtEmail = TenantContext.getUserEmail();
+        if (jwtEmail != null && !jwtEmail.equalsIgnoreCase(invite.getEmail())) {
+            log.warn("Email mismatch on invite accept [jwtEmail={}, inviteEmail={}]", jwtEmail, invite.getEmail());
+            throw InviteEmailMismatchException.mismatch();
+        }
+        return jwtEmail;
+    }
+
+    private @NonNull Invite getInvite(AcceptInviteCommand command) {
+        Invite invite = inviteRepository.findByToken(command.token())
+                .orElseThrow(() -> InviteTokenNotFoundException.notFound(command.token()));
+
+        if (invite.getStatus() != InviteStatus.PENDING) {
+            log.warn("Invite already used or expired [token={}, status={}]", command.token(), invite.getStatus());
+            throw InviteTokenNotFoundException.notFound(command.token());
+        }
+
+        if (invite.statusAt(Instant.now()) == InviteStatus.EXPIRED) {
+            log.warn("Invite expired [token={}, expiredAt={}]", command.token(), invite.getExpiresAt());
+            throw InviteExpiredException.expired(command.token());
+        }
+        return invite;
+    }
+
+    private @NonNull UUID getWorkspaceId(AcceptInviteCommand command) {
+        UUID workspaceId = inviteTokenRepository.findWorkspaceIdByToken(command.token())
+                .orElseThrow(() -> {
+                    log.warn("Invite token not found or already used [token={}]", command.token());
+                    return InviteTokenNotFoundException.notFound(command.token());
+                });
+
+        TenantContext.setWorkspaceId(workspaceId.toString());
+        log.debug("Workspace resolved from token [workspaceId={}]", workspaceId);
+        return workspaceId;
     }
 }
