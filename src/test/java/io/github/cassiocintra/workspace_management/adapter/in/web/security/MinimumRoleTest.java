@@ -7,6 +7,7 @@ import io.github.cassiocintra.workspace_management.adapter.in.web.filter.Correla
 import io.github.cassiocintra.workspace_management.adapter.in.web.filter.TenantExtractorFilter;
 import io.github.cassiocintra.workspace_management.adapter.in.web.filter.WorkspaceMembershipFilter;
 import io.github.cassiocintra.workspace_management.application.port.in.AcceptInviteUseCase;
+import io.github.cassiocintra.workspace_management.application.port.in.ApplicationUseCase;
 import io.github.cassiocintra.workspace_management.application.port.in.CheckWorkspaceMembershipUseCase;
 import io.github.cassiocintra.workspace_management.application.port.in.InviteUseCase;
 import io.github.cassiocintra.workspace_management.application.port.in.WorkspaceUseCase;
@@ -54,6 +55,7 @@ class MinimumRoleTest {
     @Autowired @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping mappings;
 
     @MockitoBean WorkspaceUseCase workspaceUseCase;
+    @MockitoBean ApplicationUseCase applicationUseCase;
     @MockitoBean InviteUseCase inviteUseCase;
     @MockitoBean AcceptInviteUseCase acceptInviteUseCase;
     @MockitoBean CheckWorkspaceMembershipUseCase checkMembership;

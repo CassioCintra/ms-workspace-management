@@ -70,7 +70,7 @@ Todas as tabelas vivem no schema `public`. O isolamento por workspace é feito v
 
 | Schema   | Tabelas                                                                     |
 |----------|-----------------------------------------------------------------------------|
-| `public` | `workspaces`, `workspace_members`, `invites`, `invite_tokens` |
+| `public` | `workspaces`, `workspace_members`, `invites`, `invite_tokens`, `applications` |
 
 ### Como o contexto de workspace funciona
 
@@ -129,6 +129,17 @@ Base path: `/users/v1`
 | `GET`   | `/workspaces/{id}/invites` | Lista convites pendentes, inclusive vencidos | JWT (admin) |
 | `POST`  | `/workspaces/{id}/invites/{inviteId}/resend` | Reenvia o e-mail e renova a validade (72 h, mesmo link) | JWT (admin) |
 | `DELETE` | `/workspaces/{id}/invites/{inviteId}` | Revoga o convite e invalida o link | JWT (admin) |
+
+### Aplicações
+
+| Método | Rota | Descrição | Auth |
+|--------|------|-----------|------|
+| `POST` | `/workspaces/{id}/applications` | Cria a aplicação e mostra o secret uma única vez | JWT (admin) |
+| `GET` | `/workspaces/{id}/applications` | Lista as aplicações ativas, sem secret | JWT (admin) |
+| `POST` | `/workspaces/{id}/applications/{applicationId}/secret` | Gera um secret novo e invalida o anterior | JWT (admin) |
+| `DELETE` | `/workspaces/{id}/applications/{applicationId}` | Revoga a credencial e mantém o registro | JWT (admin) |
+
+A criação garante o acesso de leitura no `ms-feature-flags-management` (`FEATURE_FLAGS_URL`) e cria o client no `ms-auth` (`MS_AUTH_URL`), com a credencial `MS_AUTH_CLIENT_ID`/`MS_AUTH_CLIENT_SECRET` e o escopo `applications:manage`. Se um deles falhar, a resposta é 503 e o cadastro é desfeito. Depois de revogada, a aplicação não obtém novos tokens, mas um acesso já aberto ao Consul pode durar até cerca de 20 min.
 | `GET`   | `/invites/{token}/info`    | Retorna metadados do convite          | público     |
 | `POST`  | `/invites/accept`          | Aceita o convite e entra no workspace | JWT         |
 
@@ -194,6 +205,7 @@ Template HTML responsivo em `src/main/resources/templates/email/invite.html`. Co
 | V3     | `V3__create_workspace_scoped_tables.sql` | Tabelas `workspace_members`, `invites`, `api_tokens` |
 | V4     | `V4__add_last_accessed_at_to_workspace_members.sql` | Coluna `last_accessed_at` e índice por usuário |
 | V5     | `V5__drop_api_tokens.sql` | Remove a tabela `api_tokens` |
+| V6     | `V6__create_applications.sql` | Tabela `applications`, com nome único entre as ativas do workspace |
 
 ---
 

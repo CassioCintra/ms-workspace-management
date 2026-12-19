@@ -1,6 +1,9 @@
 package io.github.cassiocintra.workspace_management.adapter.in.web;
 
 import org.springframework.security.access.AccessDeniedException;
+import io.github.cassiocintra.workspace_management.domain.exception.ApplicationNameAlreadyExistsException;
+import io.github.cassiocintra.workspace_management.domain.exception.ApplicationNotFoundException;
+import io.github.cassiocintra.workspace_management.domain.exception.ServiceUnavailableException;
 import io.github.cassiocintra.workspace_management.domain.exception.LastAdminException;
 import io.github.cassiocintra.workspace_management.domain.exception.InviteNotPendingException;
 import io.github.cassiocintra.workspace_management.domain.exception.InviteNotFoundException;
@@ -87,6 +90,30 @@ public class GlobalExceptionHandler {
         return ResponseEntity
                 .status(HttpStatus.CONFLICT)
                 .body(ErrorResponse.of(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI()));
+    }
+
+    @ExceptionHandler(ApplicationNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleApplicationNotFound(ApplicationNotFoundException ex, HttpServletRequest request) {
+        log.warn("Application not found [uri={}, message={}]", request.getRequestURI(), ex.getMessage());
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(ErrorResponse.of(HttpStatus.NOT_FOUND, ex.getMessage(), request.getRequestURI()));
+    }
+
+    @ExceptionHandler(ApplicationNameAlreadyExistsException.class)
+    public ResponseEntity<ErrorResponse> handleApplicationNameConflict(ApplicationNameAlreadyExistsException ex, HttpServletRequest request) {
+        log.warn("Application name conflict [uri={}, message={}]", request.getRequestURI(), ex.getMessage());
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(ErrorResponse.of(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI()));
+    }
+
+    @ExceptionHandler(ServiceUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleServiceUnavailable(ServiceUnavailableException ex, HttpServletRequest request) {
+        log.error("Service unavailable [uri={}, message={}]", request.getRequestURI(), ex.getMessage(), ex);
+        return ResponseEntity
+                .status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(ErrorResponse.of(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request.getRequestURI()));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
