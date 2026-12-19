@@ -1,5 +1,6 @@
 package io.github.cassiocintra.workspace_management.adapter.in.web.filter;
 
+import io.github.cassiocintra.workspace_management.adapter.in.web.LoggableUri;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -18,11 +19,17 @@ public class CorrelatorFilter extends OncePerRequestFilter {
 
     public static final String HEADER = "X-Correlator";
     public static final String MDC_KEY = "correlator";
+    private static final String HEALTH_CHECK_PATH = "/actuator/health";
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return request.getRequestURI().equals(request.getContextPath() + HEALTH_CHECK_PATH);
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
-                                    FilterChain filterChain) {
+                                    FilterChain filterChain) throws ServletException, IOException {
         String correlator = request.getHeader(HEADER);
         boolean propagated = correlator != null && !correlator.isBlank();
         if (!propagated) {
@@ -45,6 +52,7 @@ public class CorrelatorFilter extends OncePerRequestFilter {
                     uri,
                     exception.getClass().getSimpleName(),
                     exception.getMessage());
+            throw exception;
         } finally {
             long duration = System.currentTimeMillis() - start;
             log.info("← {} {} [Status:{} | {}ms]", request.getMethod(), uri, response.getStatus(), duration);
@@ -53,7 +61,7 @@ public class CorrelatorFilter extends OncePerRequestFilter {
     }
 
     private String buildUri(HttpServletRequest request) {
-        String uri = request.getRequestURI();
+        String uri = LoggableUri.of(request);
         String query = request.getQueryString();
         return query != null ? uri + "?" + query : uri;
     }

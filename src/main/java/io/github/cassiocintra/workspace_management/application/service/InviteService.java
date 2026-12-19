@@ -49,7 +49,7 @@ public class InviteService implements InviteUseCase {
 
     @Override
     public Invite createInvite(CreateInviteCommand command) {
-        log.info("Creating invite [workspaceId={}, email={}, role={}, invitedBy={}]",
+        log.debug("Creating invite [workspaceId={}, email={}, role={}, invitedBy={}]",
                 command.workspaceId(), command.email(), command.role(), TenantContext.getUserId());
 
         Workspace workspace = workspaceRepository.findById(command.workspaceId())
@@ -58,7 +58,7 @@ public class InviteService implements InviteUseCase {
         Invite saved = inviteRepository.findByEmailAndStatus(command.email(), InviteStatus.PENDING)
                 .map(pending -> renewExpiredInvite(pending, command))
                 .orElseGet(() -> saveNewInvite(command));
-        log.debug("Invite persisted [inviteId={}, token={}]", saved.getId(), saved.getToken());
+        log.debug("Invite persisted [inviteId={}]", saved.getId());
 
         emailPort.sendInvite(saved, workspace.getName(), TenantContext.getUserName());
         log.info("Invite email sent [inviteId={}, to={}, workspace={}]",
@@ -73,20 +73,18 @@ public class InviteService implements InviteUseCase {
     @Override
     @Transactional(readOnly = true)
     public InviteInfo getInviteInfo(String token) {
-        log.info("Fetching invite info [token={}]", token);
-
         UUID workspaceId = inviteTokenRepository.findWorkspaceIdByToken(token)
-                .orElseThrow(() -> InviteTokenNotFoundException.notFound(token));
+                .orElseThrow(InviteTokenNotFoundException::notFound);
 
         TenantContext.setWorkspaceId(workspaceId.toString());
 
         Invite invite = inviteRepository.findByToken(token)
-                .orElseThrow(() -> InviteTokenNotFoundException.notFound(token));
+                .orElseThrow(InviteTokenNotFoundException::notFound);
 
         Workspace workspace = workspaceRepository.findById(workspaceId)
                 .orElseThrow(() -> WorkspaceNotFoundException.notFound(workspaceId));
 
-        log.info("Invite info retrieved [email={}, workspace={}, role={}, status={}]",
+        log.debug("Invite info retrieved [email={}, workspace={}, role={}, status={}]",
                 invite.getEmail(), workspace.getName(), invite.getRole(), invite.getStatus());
 
         return new InviteInfo(invite.getEmail(), workspace.getName(), invite.getRole(),
@@ -106,7 +104,7 @@ public class InviteService implements InviteUseCase {
         Invite renewed = inviteRepository.save(requirePendingInvite(inviteId).renewUntil(newExpiration()));
 
         emailPort.sendInvite(renewed, workspace.getName(), TenantContext.getUserName());
-        log.info("Invite resent [inviteId={}, workspaceId={}, resentBy={}]",
+        log.debug("Invite resent [inviteId={}, workspaceId={}, resentBy={}]",
                 inviteId, workspaceId, TenantContext.getUserId());
         return renewed;
     }
@@ -117,7 +115,7 @@ public class InviteService implements InviteUseCase {
 
         inviteRepository.save(invite.revoke());
         inviteTokenRepository.deleteByToken(invite.getToken());
-        log.info("Invite revoked [inviteId={}, workspaceId={}, revokedBy={}]",
+        log.debug("Invite revoked [inviteId={}, workspaceId={}, revokedBy={}]",
                 inviteId, workspaceId, TenantContext.getUserId());
     }
 

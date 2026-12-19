@@ -41,8 +41,7 @@ public class AcceptInviteService implements AcceptInviteUseCase {
     @Override
     @Transactional
     public void acceptInvite(AcceptInviteCommand command) {
-        log.info("Accepting invite [token={}, userId={}, userEmail={}]",
-                command.token(), TenantContext.getUserId(), TenantContext.getUserEmail());
+        log.debug("Accepting invite [userId={}]", TenantContext.getUserId());
 
         UUID workspaceId = getWorkspaceId(command);
 
@@ -67,7 +66,7 @@ public class AcceptInviteService implements AcceptInviteUseCase {
         inviteRepository.save(invite.accept());
         inviteTokenRepository.deleteByToken(command.token());
 
-        log.info("Invite accepted — member added [userId={}, workspaceId={}, role={}]",
+        log.debug("Member added from the invite [userId={}, workspaceId={}, role={}]",
                 TenantContext.getUserId(), workspaceId, invite.getRole());
     }
 
@@ -82,16 +81,16 @@ public class AcceptInviteService implements AcceptInviteUseCase {
 
     private @NonNull Invite getInvite(AcceptInviteCommand command) {
         Invite invite = inviteRepository.findByToken(command.token())
-                .orElseThrow(() -> InviteTokenNotFoundException.notFound(command.token()));
+                .orElseThrow(InviteTokenNotFoundException::notFound);
 
         if (invite.getStatus() != InviteStatus.PENDING) {
-            log.warn("Invite already used or expired [token={}, status={}]", command.token(), invite.getStatus());
-            throw InviteTokenNotFoundException.notFound(command.token());
+            log.warn("Invite already used or expired [inviteId={}, status={}]", invite.getId(), invite.getStatus());
+            throw InviteTokenNotFoundException.notFound();
         }
 
         if (invite.statusAt(Instant.now()) == InviteStatus.EXPIRED) {
-            log.warn("Invite expired [token={}, expiredAt={}]", command.token(), invite.getExpiresAt());
-            throw InviteExpiredException.expired(command.token());
+            log.warn("Invite expired [inviteId={}, expiredAt={}]", invite.getId(), invite.getExpiresAt());
+            throw InviteExpiredException.expired();
         }
         return invite;
     }
@@ -99,8 +98,8 @@ public class AcceptInviteService implements AcceptInviteUseCase {
     private @NonNull UUID getWorkspaceId(AcceptInviteCommand command) {
         UUID workspaceId = inviteTokenRepository.findWorkspaceIdByToken(command.token())
                 .orElseThrow(() -> {
-                    log.warn("Invite token not found or already used [token={}]", command.token());
-                    return InviteTokenNotFoundException.notFound(command.token());
+                    log.warn("Invite token not found or already used");
+                    return InviteTokenNotFoundException.notFound();
                 });
 
         TenantContext.setWorkspaceId(workspaceId.toString());

@@ -32,7 +32,7 @@ public class ApplicationService implements ApplicationUseCase {
                 command.workspaceId(), command.name().strip(), command.createdBy(), Instant.now()));
         flagReadAccess.grant(command.workspaceId());
         String clientSecret = createClient(application);
-        log.info("Application created [workspaceId={}, clientId={}, createdBy={}]",
+        log.debug("Application created [workspaceId={}, clientId={}, createdBy={}]",
                 command.workspaceId(), application.getClientId(), command.createdBy());
         return new ApplicationCredentials(application, clientSecret);
     }
@@ -47,7 +47,7 @@ public class ApplicationService implements ApplicationUseCase {
     public ApplicationCredentials renewSecret(UUID workspaceId, UUID applicationId) {
         Application application = requireActive(workspaceId, applicationId);
         String clientSecret = applicationClients.renewSecret(application);
-        log.info("Application secret renewed [workspaceId={}, clientId={}]", workspaceId, application.getClientId());
+        log.debug("Application secret renewed [workspaceId={}, clientId={}]", workspaceId, application.getClientId());
         return new ApplicationCredentials(application, clientSecret);
     }
 
@@ -56,7 +56,7 @@ public class ApplicationService implements ApplicationUseCase {
         Application application = requireActive(workspaceId, applicationId);
         applicationRepository.save(application.revoke(Instant.now()));
         applicationClients.revoke(application);
-        log.info("Application revoked [workspaceId={}, clientId={}]", workspaceId, application.getClientId());
+        log.debug("Application revoked [workspaceId={}, clientId={}]", workspaceId, application.getClientId());
     }
 
     private String createClient(Application application) {

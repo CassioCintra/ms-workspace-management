@@ -6,7 +6,7 @@ public class InviteTokenNotFoundException extends RuntimeException {
         super(message);
     }
 
-    public static InviteTokenNotFoundException notFound(String token) {
-        return new InviteTokenNotFoundException("Invite token not found or already used: " + token);
+    public static InviteTokenNotFoundException notFound() {
+        return new InviteTokenNotFoundException("Invite token not found or already used");
     }
 }
