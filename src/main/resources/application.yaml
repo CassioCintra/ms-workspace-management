@@ -40,6 +40,9 @@ spring:
             token-uri: ${MS_AUTH_URL:http://localhost:9000}/oauth2/token
   kafka:
     bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAPSERVERS:localhost:9094}
+    producer:
+      properties:
+        max.block.ms: 5000
   mail:
     host: smtp.resend.com
     port: 465
@@ -67,6 +70,8 @@ users:
   kafka:
     topics:
       user-invited: user.invited
+      workspace-events: workspace.events
+    relay-interval: ${KAFKA_RELAY_INTERVAL:5s}
   invite:
     base-url: http://localhost:8082/users/v1
     frontend-url: http://app.switchboard.io

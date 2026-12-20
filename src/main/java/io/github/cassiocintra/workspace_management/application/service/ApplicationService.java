@@ -1,10 +1,13 @@
 package io.github.cassiocintra.workspace_management.application.service;
 
+import io.github.cassiocintra.workspace_management.application.TenantContext;
 import io.github.cassiocintra.workspace_management.application.port.in.ApplicationUseCase;
 import io.github.cassiocintra.workspace_management.application.port.out.ApplicationClients;
 import io.github.cassiocintra.workspace_management.application.port.out.ApplicationRepository;
+import io.github.cassiocintra.workspace_management.application.port.out.EventPublisher;
 import io.github.cassiocintra.workspace_management.application.port.out.FlagReadAccess;
 import io.github.cassiocintra.workspace_management.domain.application.Application;
+import io.github.cassiocintra.workspace_management.domain.event.WorkspaceAction;
 import io.github.cassiocintra.workspace_management.domain.exception.ApplicationNotFoundException;
 import io.github.cassiocintra.workspace_management.domain.exception.ServiceUnavailableException;
 import lombok.RequiredArgsConstructor;
@@ -14,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Slf4j
@@ -25,6 +29,7 @@ public class ApplicationService implements ApplicationUseCase {
     private final ApplicationRepository applicationRepository;
     private final ApplicationClients applicationClients;
     private final FlagReadAccess flagReadAccess;
+    private final EventPublisher eventPublisher;
 
     @Override
     public ApplicationCredentials create(CreateApplicationCommand command) {
@@ -32,6 +37,7 @@ public class ApplicationService implements ApplicationUseCase {
                 command.workspaceId(), command.name().strip(), command.createdBy(), Instant.now()));
         flagReadAccess.grant(command.workspaceId());
         String clientSecret = createClient(application);
+        publish(WorkspaceAction.APPLICATION_CREATED, application, command.createdBy());
         log.debug("Application created [workspaceId={}, clientId={}, createdBy={}]",
                 command.workspaceId(), application.getClientId(), command.createdBy());
         return new ApplicationCredentials(application, clientSecret);
@@ -47,6 +53,7 @@ public class ApplicationService implements ApplicationUseCase {
     public ApplicationCredentials renewSecret(UUID workspaceId, UUID applicationId) {
         Application application = requireActive(workspaceId, applicationId);
         String clientSecret = applicationClients.renewSecret(application);
+        publish(WorkspaceAction.APPLICATION_SECRET_RENEWED, application, TenantContext.getUserId());
         log.debug("Application secret renewed [workspaceId={}, clientId={}]", workspaceId, application.getClientId());
         return new ApplicationCredentials(application, clientSecret);
     }
@@ -56,7 +63,13 @@ public class ApplicationService implements ApplicationUseCase {
         Application application = requireActive(workspaceId, applicationId);
         applicationRepository.save(application.revoke(Instant.now()));
         applicationClients.revoke(application);
+        publish(WorkspaceAction.APPLICATION_REVOKED, application, TenantContext.getUserId());
         log.debug("Application revoked [workspaceId={}, clientId={}]", workspaceId, application.getClientId());
+    }
+
+    private void publish(WorkspaceAction action, Application application, String actorId) {
+        eventPublisher.publish(action, application.getWorkspaceId(), actorId, application.getId().toString(),
+                Map.of("name", application.getName(), "clientId", application.getClientId()));
     }
 
     private String createClient(Application application) {

@@ -1,19 +1,24 @@
 package io.github.cassiocintra.workspace_management.application.service;
 
-import io.github.cassiocintra.workspace_management.domain.exception.LastAdminException;
-import static org.mockito.ArgumentMatchers.eq;
-import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceMembership;
+import io.github.cassiocintra.workspace_management.application.TenantContext;
 import io.github.cassiocintra.workspace_management.application.port.in.WorkspaceUseCase.ChangeMemberRoleCommand;
 import io.github.cassiocintra.workspace_management.application.port.in.WorkspaceUseCase.CreateWorkspaceCommand;
 import io.github.cassiocintra.workspace_management.application.port.in.WorkspaceUseCase.RemoveMemberCommand;
+import io.github.cassiocintra.workspace_management.application.port.out.EventPublisher;
 import io.github.cassiocintra.workspace_management.application.port.out.WorkspaceMemberRepository;
 import io.github.cassiocintra.workspace_management.application.port.out.WorkspaceRepository;
-import io.github.cassiocintra.workspace_management.domain.workspace.Workspace;
-import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceMember;
-import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceRole;
+import io.github.cassiocintra.workspace_management.domain.event.WorkspaceAction;
+import io.github.cassiocintra.workspace_management.domain.exception.LastAdminException;
 import io.github.cassiocintra.workspace_management.domain.exception.MemberNotFoundException;
 import io.github.cassiocintra.workspace_management.domain.exception.WorkspaceNotFoundException;
 import io.github.cassiocintra.workspace_management.domain.exception.WorkspaceSlugAlreadyExistsException;
+import io.github.cassiocintra.workspace_management.domain.workspace.Workspace;
+import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceMember;
+import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceMembership;
+import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceRole;
+import static org.mockito.ArgumentMatchers.eq;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -23,6 +28,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -40,8 +46,21 @@ class WorkspaceServiceTest {
     @Mock
     private WorkspaceMemberRepository workspaceMemberRepository;
 
+    @Mock
+    private EventPublisher eventPublisher;
+
     @InjectMocks
     private WorkspaceService service;
+
+    @BeforeEach
+    void setUp() {
+        TenantContext.setUserId("ana");
+    }
+
+    @AfterEach
+    void tearDown() {
+        TenantContext.clear();
+    }
 
     private Workspace workspace(UUID id) {
         return Workspace.builder()
@@ -238,5 +257,63 @@ class WorkspaceServiceTest {
         service.removeMember(new RemoveMemberCommand(id, "u1"));
 
         verify(workspaceMemberRepository).deleteByUserId("u1");
+    }
+
+    // ── EVENTS ────────────────────────────────────────────────────────────────
+
+    @Test
+    void shouldPublishTheCreationOfTheWorkspace() {
+        UUID id = UUID.randomUUID();
+        when(workspaceRepository.save(any())).thenReturn(workspace(id));
+
+        service.createWorkspace(new CreateWorkspaceCommand("Acme", "acme", "user-1", "user1@acme.com", "User One"));
+
+        verify(eventPublisher).publish(WorkspaceAction.WORKSPACE_CREATED, id, "user-1", id.toString(),
+                Map.of("name", "Acme", "slug", "acme"));
+    }
+
+    @Test
+    void shouldPublishThePreviousAndTheNewRole() {
+        UUID id = UUID.randomUUID();
+        when(workspaceRepository.findById(id)).thenReturn(Optional.of(workspace(id)));
+        when(workspaceMemberRepository.findByUserId("bob")).thenReturn(Optional.of(member("bob", WorkspaceRole.VIEWER)));
+
+        service.changeMemberRole(new ChangeMemberRoleCommand(id, "bob", WorkspaceRole.EDITOR));
+
+        verify(eventPublisher).publish(WorkspaceAction.MEMBER_ROLE_CHANGED, id, "ana", "bob",
+                Map.of("previousRole", WorkspaceRole.VIEWER, "role", WorkspaceRole.EDITOR));
+    }
+
+    @Test
+    void shouldPublishNothingWhenTheRoleIsTheSame() {
+        UUID id = UUID.randomUUID();
+        when(workspaceRepository.findById(id)).thenReturn(Optional.of(workspace(id)));
+        when(workspaceMemberRepository.findByUserId("bob")).thenReturn(Optional.of(member("bob", WorkspaceRole.EDITOR)));
+
+        service.changeMemberRole(new ChangeMemberRoleCommand(id, "bob", WorkspaceRole.EDITOR));
+
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void shouldPublishTheRemovalOfAMember() {
+        UUID id = UUID.randomUUID();
+        when(workspaceRepository.findById(id)).thenReturn(Optional.of(workspace(id)));
+        when(workspaceMemberRepository.findByUserId("bob")).thenReturn(Optional.of(member("bob", WorkspaceRole.EDITOR)));
+
+        service.removeMember(new RemoveMemberCommand(id, "bob"));
+
+        verify(eventPublisher).publish(WorkspaceAction.MEMBER_REMOVED, id, "ana", "bob", Map.of("role", WorkspaceRole.EDITOR));
+    }
+
+    @Test
+    void shouldPublishNothingWhenWhoIsRemovedWasNotAMember() {
+        UUID id = UUID.randomUUID();
+        when(workspaceRepository.findById(id)).thenReturn(Optional.of(workspace(id)));
+        when(workspaceMemberRepository.findByUserId("ghost")).thenReturn(Optional.empty());
+
+        service.removeMember(new RemoveMemberCommand(id, "ghost"));
+
+        verifyNoInteractions(eventPublisher);
     }
 }

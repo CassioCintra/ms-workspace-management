@@ -51,7 +51,7 @@ adapter/
       workspace/ ← adapters e repositórios JPA de workspace
       invite/    ← adapters e repositórios JPA de invite
       entity/    ← entidades JPA
-    messaging/  ← produtores Kafka
+    messaging/  ← eventos gravados no banco e enviados ao Kafka
     mail/       ← envio de e-mail via Resend/JavaMailSender
 ```
 
@@ -164,7 +164,7 @@ Fluxo completo:
 1. **Admin envia convite** → `POST /workspaces/{id}/invites`
    - Token UUID gerado, salvo em `invites` e `invite_tokens`
    - E-mail HTML enviado via Resend com link para o frontend: `{frontend-url}/invites/{token}`
-   - Evento `user.invited` publicado no Kafka
+   - Evento `INVITED` gravado para envio ao tópico `user.invited`
    - Convite expira em **72 horas**. Vencido, aparece como `EXPIRED` nas respostas: o status é calculado na leitura, e o banco mantém `PENDING`
    - Convidar de novo um e-mail com convite vencido renova o convite (novo papel, mesmo link); com convite ainda válido, recebe `409`
 
@@ -190,8 +190,16 @@ Template HTML responsivo em `src/main/resources/templates/email/invite.html`. Co
 
 ## Eventos Kafka
 
-| Tópico          | Produzido por             | Consumido por | Payload principal                                   |
-|-----------------|---------------------------|---------------|-----------------------------------------------------|
+| Tópico             | Consumido por | `action`                                        | Campos próprios         |
+|--------------------|---------------|-------------------------------------------------|-------------------------|
+| `user.invited`     | ms-audit      | `INVITED`, `RESENT`, `REVOKED`, `ACCEPTED`      | `inviteeEmail`, `role`  |
+| `workspace.events` | ms-audit      | `WORKSPACE_CREATED`, `MEMBER_ROLE_CHANGED`, `MEMBER_REMOVED`, `APPLICATION_CREATED`, `APPLICATION_REVOKED`, `APPLICATION_SECRET_RENEWED` | `resourceId`, `details` |
+
+Todos trazem `eventId`, `occurredAt`, `correlator`, `workspaceId` e `actorId`. O secret das aplicações nunca entra no evento.
+
+O evento é gravado em `event_outbox` na mesma transação da mudança, e um schedule o envia (`KAFKA_RELAY_INTERVAL`, padrão de 5s). Com o Kafka fora do ar, ele espera no banco e sai quando o Kafka voltar. Um envio pode se repetir; quem consome descarta pelo `eventId`.
+
+-----------------|---------------------------|---------------|-----------------------------------------------------|
 | `user.invited`  | `InviteEventKafkaAdapter` | ms-audit      | `action` (`INVITED` ou `REVOKED`), `workspaceId`, `inviteeEmail`, `role`, `invitedBy`/`revokedBy` |
 
 ---
@@ -206,6 +214,7 @@ Template HTML responsivo em `src/main/resources/templates/email/invite.html`. Co
 | V4     | `V4__add_last_accessed_at_to_workspace_members.sql` | Coluna `last_accessed_at` e índice por usuário |
 | V5     | `V5__drop_api_tokens.sql` | Remove a tabela `api_tokens` |
 | V6     | `V6__create_applications.sql` | Tabela `applications`, com nome único entre as ativas do workspace |
+| V7     | `V7__create_event_outbox.sql` | Tabela `event_outbox`, com os eventos à espera de envio |
 
 ---
 
@@ -234,6 +243,8 @@ users:
   kafka:
     topics:
       user-invited: user.invited
+      workspace-events: workspace.events
+    relay-interval: 5s
   invite:
     base-url: http://localhost:8082/users/v1
     frontend-url: http://app.switchboard.io
@@ -259,7 +270,7 @@ server:
 |-----------------------|--------------------------------------|-----------------------------------------|
 | Serviço (unit)        | JUnit 5 + Mockito                    | `WorkspaceServiceTest`                  |
 | Persistence (integr.) | Testcontainers (PostgreSQL real)     | `WorkspaceMemberPersistenceAdapterTest` |
-| Messaging (unit)      | Mockito + `ReflectionTestUtils`      | `InviteEventKafkaAdapterTest`           |
+| Eventos (integração)  | Testcontainers (PostgreSQL + Kafka)  | `EventDeliveryTest`                     |
 | Web (slice)           | `@WebMvcTest` + `@WithMockUser`      | `WorkspaceControllerTest`               |
 | Smoke test            | Testcontainers (PostgreSQL + Kafka)  | `MsWorkspaceManagementApplicationTests` |
 | OpenAPI spec          | `@SpringBootTest` + MockMvc + Testcontainers | `OpenApiSpecGeneratorTest`      |
