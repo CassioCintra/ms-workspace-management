@@ -1,22 +1,23 @@
 package io.github.cassiocintra.workspace_management.application.service;
 
-import org.mockito.ArgumentCaptor;
-import java.util.List;
-import io.github.cassiocintra.workspace_management.domain.exception.InviteNotPendingException;
-import io.github.cassiocintra.workspace_management.domain.exception.InviteNotFoundException;
 import io.github.cassiocintra.workspace_management.application.TenantContext;
 import io.github.cassiocintra.workspace_management.application.port.in.InviteUseCase.CreateInviteCommand;
 import io.github.cassiocintra.workspace_management.application.port.out.EmailPort;
-import io.github.cassiocintra.workspace_management.application.port.out.InviteEventPublisher;
+import io.github.cassiocintra.workspace_management.application.port.out.EventPublisher;
 import io.github.cassiocintra.workspace_management.application.port.out.InviteRepository;
 import io.github.cassiocintra.workspace_management.application.port.out.InviteTokenRepository;
 import io.github.cassiocintra.workspace_management.application.port.out.WorkspaceRepository;
+import io.github.cassiocintra.workspace_management.domain.event.InviteAction;
+import io.github.cassiocintra.workspace_management.domain.exception.InviteAlreadyPendingException;
+import io.github.cassiocintra.workspace_management.domain.exception.InviteNotFoundException;
+import io.github.cassiocintra.workspace_management.domain.exception.InviteNotPendingException;
+import io.github.cassiocintra.workspace_management.domain.exception.WorkspaceNotFoundException;
 import io.github.cassiocintra.workspace_management.domain.invite.Invite;
 import io.github.cassiocintra.workspace_management.domain.invite.InviteStatus;
 import io.github.cassiocintra.workspace_management.domain.workspace.Workspace;
 import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceRole;
-import io.github.cassiocintra.workspace_management.domain.exception.InviteAlreadyPendingException;
-import io.github.cassiocintra.workspace_management.domain.exception.WorkspaceNotFoundException;
+import org.mockito.ArgumentCaptor;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,7 +42,7 @@ class InviteServiceTest {
     @Mock private InviteRepository inviteRepository;
     @Mock private InviteTokenRepository inviteTokenRepository;
     @Mock private WorkspaceRepository workspaceRepository;
-    @Mock private InviteEventPublisher inviteEventPublisher;
+    @Mock private EventPublisher eventPublisher;
     @Mock private EmailPort emailPort;
 
     @InjectMocks
@@ -80,7 +81,7 @@ class InviteServiceTest {
         assertThat(result.getExpiresAt()).isAfter(Instant.now());
 
         verify(emailPort).sendInvite(any(Invite.class), eq("Acme"), any());
-        verify(inviteEventPublisher).publish(any(Invite.class), eq(workspaceId), eq("user-1"));
+        verify(eventPublisher).publish(InviteAction.INVITED, result, workspaceId, "user-1");
     }
 
     @Test
@@ -91,7 +92,7 @@ class InviteServiceTest {
                 new CreateInviteCommand(workspaceId, "bob@example.com", WorkspaceRole.VIEWER)))
                 .isInstanceOf(WorkspaceNotFoundException.class);
 
-        verifyNoInteractions(inviteRepository, emailPort, inviteEventPublisher);
+        verifyNoInteractions(inviteRepository, emailPort, eventPublisher);
     }
 
     @Test
@@ -105,7 +106,7 @@ class InviteServiceTest {
                 .isInstanceOf(InviteAlreadyPendingException.class);
 
         verify(inviteRepository, never()).save(any());
-        verifyNoInteractions(emailPort, inviteEventPublisher);
+        verifyNoInteractions(emailPort, eventPublisher);
     }
 
     private Invite invite(InviteStatus status, Instant expiresAt) {
@@ -136,6 +137,7 @@ class InviteServiceTest {
         assertThat(result.getStatus()).isEqualTo(InviteStatus.PENDING);
         assertThat(result.getExpiresAt()).isAfter(Instant.now().plusSeconds(71 * 3600));
         verify(emailPort).sendInvite(eq(result), eq("Acme"), any());
+        verify(eventPublisher).publish(InviteAction.RESENT, result, workspaceId, "user-1");
     }
 
     @Test
@@ -162,7 +164,7 @@ class InviteServiceTest {
         verify(inviteRepository).save(captor.capture());
         assertThat(captor.getValue().getStatus()).isEqualTo(InviteStatus.REVOKED);
         verify(inviteTokenRepository).deleteByToken("token-1");
-        verify(inviteEventPublisher).publishRevoked(eq(captor.getValue()), eq(workspaceId), eq("user-1"), any(Instant.class));
+        verify(eventPublisher).publish(InviteAction.REVOKED, captor.getValue(), workspaceId, "user-1");
     }
 
     @Test
@@ -173,7 +175,7 @@ class InviteServiceTest {
         assertThatThrownBy(() -> service.revokeInvite(workspaceId, inviteId))
                 .isInstanceOf(InviteNotFoundException.class);
 
-        verifyNoInteractions(inviteTokenRepository, inviteEventPublisher);
+        verifyNoInteractions(inviteTokenRepository, eventPublisher);
     }
 
     @Test
@@ -189,7 +191,7 @@ class InviteServiceTest {
         assertThat(result.getRole()).isEqualTo(WorkspaceRole.VIEWER);
         assertThat(result.getExpiresAt()).isAfter(Instant.now().plusSeconds(71 * 3600));
         verify(emailPort).sendInvite(eq(result), eq("Acme"), any());
-        verify(inviteEventPublisher).publish(result, workspaceId, "user-1");
+        verify(eventPublisher).publish(InviteAction.INVITED, result, workspaceId, "user-1");
     }
 
     @Test

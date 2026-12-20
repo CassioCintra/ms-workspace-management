@@ -51,11 +51,14 @@ class RequestLogTest {
         var id = createWorkspace(slug);
 
         assertThat(messagesOf(output, "trace-create"))
+                .map(message -> message.replaceFirst("eventId=[^,]+", "eventId=any"))
                 .startsWith(
                         "→ POST /workspaces",
                         "Creating workspace [slug=" + slug + ", ownerId=ana]",
                         "Workspace persisted [workspaceId=" + id + ", slug=" + slug + "]",
                         "Member persisted [workspaceId=" + id + ", userId=ana, role=ADMIN]",
+                        "Event stored in outbox [eventId=any, topic=workspace.events, action=WORKSPACE_CREATED, workspaceId=" + id
+                                + ", resourceId=" + id + ", actorId=ana]",
                         "Workspace created [workspaceId=" + id + ", slug=" + slug + "]")
                 .last().asString().startsWith("← POST /workspaces [Status:201");
     }

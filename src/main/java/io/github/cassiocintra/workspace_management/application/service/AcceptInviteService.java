@@ -1,18 +1,20 @@
 package io.github.cassiocintra.workspace_management.application.service;
 
-import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceRole;
-import io.github.cassiocintra.workspace_management.domain.workspace.LastAdminPolicy;
 import io.github.cassiocintra.workspace_management.application.TenantContext;
 import io.github.cassiocintra.workspace_management.application.port.in.AcceptInviteUseCase;
+import io.github.cassiocintra.workspace_management.application.port.out.EventPublisher;
 import io.github.cassiocintra.workspace_management.application.port.out.InviteRepository;
 import io.github.cassiocintra.workspace_management.application.port.out.InviteTokenRepository;
 import io.github.cassiocintra.workspace_management.application.port.out.WorkspaceMemberRepository;
-import io.github.cassiocintra.workspace_management.domain.invite.Invite;
-import io.github.cassiocintra.workspace_management.domain.invite.InviteStatus;
-import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceMember;
+import io.github.cassiocintra.workspace_management.domain.event.InviteAction;
 import io.github.cassiocintra.workspace_management.domain.exception.InviteEmailMismatchException;
 import io.github.cassiocintra.workspace_management.domain.exception.InviteExpiredException;
 import io.github.cassiocintra.workspace_management.domain.exception.InviteTokenNotFoundException;
+import io.github.cassiocintra.workspace_management.domain.invite.Invite;
+import io.github.cassiocintra.workspace_management.domain.invite.InviteStatus;
+import io.github.cassiocintra.workspace_management.domain.workspace.LastAdminPolicy;
+import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceMember;
+import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceRole;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -29,13 +31,16 @@ public class AcceptInviteService implements AcceptInviteUseCase {
     private final InviteTokenRepository inviteTokenRepository;
     private final InviteRepository inviteRepository;
     private final WorkspaceMemberRepository workspaceMemberRepository;
+    private final EventPublisher eventPublisher;
 
     public AcceptInviteService(InviteTokenRepository inviteTokenRepository,
                                InviteRepository inviteRepository,
-                               WorkspaceMemberRepository workspaceMemberRepository) {
+                               WorkspaceMemberRepository workspaceMemberRepository,
+                               EventPublisher eventPublisher) {
         this.inviteTokenRepository = inviteTokenRepository;
         this.inviteRepository = inviteRepository;
         this.workspaceMemberRepository = workspaceMemberRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -65,6 +70,7 @@ public class AcceptInviteService implements AcceptInviteUseCase {
 
         inviteRepository.save(invite.accept());
         inviteTokenRepository.deleteByToken(command.token());
+        eventPublisher.publish(InviteAction.ACCEPTED, invite, workspaceId, TenantContext.getUserId());
 
         log.debug("Member added from the invite [userId={}, workspaceId={}, role={}]",
                 TenantContext.getUserId(), workspaceId, invite.getRole());

@@ -1,23 +1,26 @@
 package io.github.cassiocintra.workspace_management.application.service;
 
-import io.github.cassiocintra.workspace_management.domain.workspace.LastAdminPolicy;
-import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceMembership;
 import io.github.cassiocintra.workspace_management.application.TenantContext;
 import io.github.cassiocintra.workspace_management.application.port.in.WorkspaceUseCase;
+import io.github.cassiocintra.workspace_management.application.port.out.EventPublisher;
 import io.github.cassiocintra.workspace_management.application.port.out.WorkspaceMemberRepository;
 import io.github.cassiocintra.workspace_management.application.port.out.WorkspaceRepository;
-import io.github.cassiocintra.workspace_management.domain.workspace.Workspace;
-import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceMember;
-import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceRole;
+import io.github.cassiocintra.workspace_management.domain.event.WorkspaceAction;
 import io.github.cassiocintra.workspace_management.domain.exception.MemberNotFoundException;
 import io.github.cassiocintra.workspace_management.domain.exception.WorkspaceNotFoundException;
 import io.github.cassiocintra.workspace_management.domain.exception.WorkspaceSlugAlreadyExistsException;
+import io.github.cassiocintra.workspace_management.domain.workspace.LastAdminPolicy;
+import io.github.cassiocintra.workspace_management.domain.workspace.Workspace;
+import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceMember;
+import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceMembership;
+import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceRole;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Slf4j
@@ -27,11 +30,14 @@ public class WorkspaceService implements WorkspaceUseCase {
 
     private final WorkspaceRepository workspaceRepository;
     private final WorkspaceMemberRepository workspaceMemberRepository;
+    private final EventPublisher eventPublisher;
 
     public WorkspaceService(WorkspaceRepository workspaceRepository,
-                            WorkspaceMemberRepository workspaceMemberRepository) {
+                            WorkspaceMemberRepository workspaceMemberRepository,
+                            EventPublisher eventPublisher) {
         this.workspaceRepository = workspaceRepository;
         this.workspaceMemberRepository = workspaceMemberRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -62,6 +68,8 @@ public class WorkspaceService implements WorkspaceUseCase {
                 .build());
         log.debug("Member persisted [workspaceId={}, userId={}, role={}]", saved.getId(), command.ownerId(), WorkspaceRole.ADMIN);
 
+        eventPublisher.publish(WorkspaceAction.WORKSPACE_CREATED, saved.getId(), command.ownerId(),
+                saved.getId().toString(), Map.of("name", saved.getName(), "slug", saved.getSlug()));
         return saved;
     }
 
@@ -82,14 +90,21 @@ public class WorkspaceService implements WorkspaceUseCase {
         }
         workspaceMemberRepository.save(member.withRole(command.role()));
         log.debug("Member persisted [workspaceId={}, userId={}, role={}]", command.workspaceId(), command.userId(), command.role());
+        if (member.getRole() != command.role()) {
+            eventPublisher.publish(WorkspaceAction.MEMBER_ROLE_CHANGED, command.workspaceId(), TenantContext.getUserId(),
+                    command.userId(), Map.of("previousRole", member.getRole(), "role", command.role()));
+        }
     }
 
     @Override
     public void removeMember(RemoveMemberCommand command) {
         requireWorkspaceExists(command.workspaceId());
         LastAdminPolicy.requireAnotherAdmin(workspaceMemberRepository.findAdminsForUpdate(), command.userId());
+        var removed = workspaceMemberRepository.findByUserId(command.userId());
         workspaceMemberRepository.deleteByUserId(command.userId());
         log.debug("Member deleted [workspaceId={}, userId={}]", command.workspaceId(), command.userId());
+        removed.ifPresent(member -> eventPublisher.publish(WorkspaceAction.MEMBER_REMOVED, command.workspaceId(),
+                TenantContext.getUserId(), command.userId(), Map.of("role", member.getRole())));
     }
 
     private void requireWorkspaceExists(UUID workspaceId) {

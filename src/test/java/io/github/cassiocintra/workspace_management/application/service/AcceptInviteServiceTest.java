@@ -2,9 +2,11 @@ package io.github.cassiocintra.workspace_management.application.service;
 
 import io.github.cassiocintra.workspace_management.application.TenantContext;
 import io.github.cassiocintra.workspace_management.application.port.in.AcceptInviteUseCase.AcceptInviteCommand;
+import io.github.cassiocintra.workspace_management.application.port.out.EventPublisher;
 import io.github.cassiocintra.workspace_management.application.port.out.InviteRepository;
 import io.github.cassiocintra.workspace_management.application.port.out.InviteTokenRepository;
 import io.github.cassiocintra.workspace_management.application.port.out.WorkspaceMemberRepository;
+import io.github.cassiocintra.workspace_management.domain.event.InviteAction;
 import io.github.cassiocintra.workspace_management.domain.exception.LastAdminException;
 import io.github.cassiocintra.workspace_management.domain.invite.Invite;
 import io.github.cassiocintra.workspace_management.domain.invite.InviteStatus;
@@ -35,6 +37,7 @@ class AcceptInviteServiceTest {
     @Mock private InviteTokenRepository inviteTokenRepository;
     @Mock private InviteRepository inviteRepository;
     @Mock private WorkspaceMemberRepository workspaceMemberRepository;
+    @Mock private EventPublisher eventPublisher;
 
     @InjectMocks
     private AcceptInviteService service;
@@ -58,5 +61,19 @@ class AcceptInviteServiceTest {
                 .isInstanceOf(LastAdminException.class);
 
         verify(workspaceMemberRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldPublishWhoAcceptedTheInvite() {
+        var workspaceId = UUID.randomUUID();
+        var invite = Invite.builder().token("t").email("bob@example.com").role(WorkspaceRole.EDITOR)
+                .status(InviteStatus.PENDING).expiresAt(Instant.now().plusSeconds(60)).build();
+        TenantContext.setUserId("bob");
+        when(inviteTokenRepository.findWorkspaceIdByToken("t")).thenReturn(Optional.of(workspaceId));
+        when(inviteRepository.findByToken("t")).thenReturn(Optional.of(invite));
+
+        service.acceptInvite(new AcceptInviteCommand("t"));
+
+        verify(eventPublisher).publish(InviteAction.ACCEPTED, invite, workspaceId, "bob");
     }
 }

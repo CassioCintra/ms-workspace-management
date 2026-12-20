@@ -1,21 +1,22 @@
 package io.github.cassiocintra.workspace_management.application.service;
 
-import io.github.cassiocintra.workspace_management.domain.exception.InviteNotPendingException;
-import io.github.cassiocintra.workspace_management.domain.exception.InviteNotFoundException;
-import java.util.List;
 import io.github.cassiocintra.workspace_management.application.TenantContext;
 import io.github.cassiocintra.workspace_management.application.port.in.InviteUseCase;
 import io.github.cassiocintra.workspace_management.application.port.out.EmailPort;
-import io.github.cassiocintra.workspace_management.application.port.out.InviteEventPublisher;
+import io.github.cassiocintra.workspace_management.application.port.out.EventPublisher;
 import io.github.cassiocintra.workspace_management.application.port.out.InviteRepository;
 import io.github.cassiocintra.workspace_management.application.port.out.InviteTokenRepository;
 import io.github.cassiocintra.workspace_management.application.port.out.WorkspaceRepository;
+import io.github.cassiocintra.workspace_management.domain.event.InviteAction;
+import io.github.cassiocintra.workspace_management.domain.exception.InviteAlreadyPendingException;
+import io.github.cassiocintra.workspace_management.domain.exception.InviteNotFoundException;
+import io.github.cassiocintra.workspace_management.domain.exception.InviteNotPendingException;
+import io.github.cassiocintra.workspace_management.domain.exception.InviteTokenNotFoundException;
+import io.github.cassiocintra.workspace_management.domain.exception.WorkspaceNotFoundException;
 import io.github.cassiocintra.workspace_management.domain.invite.Invite;
 import io.github.cassiocintra.workspace_management.domain.invite.InviteStatus;
 import io.github.cassiocintra.workspace_management.domain.workspace.Workspace;
-import io.github.cassiocintra.workspace_management.domain.exception.InviteAlreadyPendingException;
-import io.github.cassiocintra.workspace_management.domain.exception.InviteTokenNotFoundException;
-import io.github.cassiocintra.workspace_management.domain.exception.WorkspaceNotFoundException;
+import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,18 +33,18 @@ public class InviteService implements InviteUseCase {
     private final InviteRepository inviteRepository;
     private final InviteTokenRepository inviteTokenRepository;
     private final WorkspaceRepository workspaceRepository;
-    private final InviteEventPublisher inviteEventPublisher;
+    private final EventPublisher eventPublisher;
     private final EmailPort emailPort;
 
     public InviteService(InviteRepository inviteRepository,
                          InviteTokenRepository inviteTokenRepository,
                          WorkspaceRepository workspaceRepository,
-                         InviteEventPublisher inviteEventPublisher,
+                         EventPublisher eventPublisher,
                          EmailPort emailPort) {
         this.inviteRepository = inviteRepository;
         this.inviteTokenRepository = inviteTokenRepository;
         this.workspaceRepository = workspaceRepository;
-        this.inviteEventPublisher = inviteEventPublisher;
+        this.eventPublisher = eventPublisher;
         this.emailPort = emailPort;
     }
 
@@ -64,8 +65,7 @@ public class InviteService implements InviteUseCase {
         log.info("Invite email sent [inviteId={}, to={}, workspace={}]",
                 saved.getId(), saved.getEmail(), workspace.getName());
 
-        inviteEventPublisher.publish(saved, command.workspaceId(), TenantContext.getUserId());
-        log.debug("Invite event published [inviteId={}, workspaceId={}]", saved.getId(), command.workspaceId());
+        eventPublisher.publish(InviteAction.INVITED, saved, command.workspaceId(), TenantContext.getUserId());
 
         return saved;
     }
@@ -106,6 +106,7 @@ public class InviteService implements InviteUseCase {
         emailPort.sendInvite(renewed, workspace.getName(), TenantContext.getUserName());
         log.debug("Invite resent [inviteId={}, workspaceId={}, resentBy={}]",
                 inviteId, workspaceId, TenantContext.getUserId());
+        eventPublisher.publish(InviteAction.RESENT, renewed, workspaceId, TenantContext.getUserId());
         return renewed;
     }
 
@@ -119,8 +120,7 @@ public class InviteService implements InviteUseCase {
         log.debug("Invite revoked [inviteId={}, workspaceId={}, revokedBy={}]",
                 inviteId, workspaceId, TenantContext.getUserId());
 
-        inviteEventPublisher.publishRevoked(revoked, workspaceId, TenantContext.getUserId(), Instant.now());
-        log.debug("Invite revocation event published [inviteId={}, workspaceId={}]", inviteId, workspaceId);
+        eventPublisher.publish(InviteAction.REVOKED, revoked, workspaceId, TenantContext.getUserId());
     }
 
     private Invite renewExpiredInvite(Invite pending, CreateInviteCommand command) {
