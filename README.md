@@ -181,10 +181,20 @@ Fluxo completo:
 
 ## E-mail de convite
 
-Template HTML responsivo em `src/main/resources/templates/email/invite.html`. Configuração:
+Template HTML responsivo em `src/main/resources/templates/email/invite.html`. O envio é por SMTP, configurado por variáveis; sem elas, vai para um Mailpit em `localhost:1025`.
 
-- **Desenvolvimento:** MailHog (`localhost:1025`) — visualização em `http://localhost:8025`
-- **Produção:** Resend (`smtp.resend.com:465`) via `RESEND_API_KEY`
+| Variável | Padrão | Prod (Resend) | dev e e2e (Mailpit) |
+|---|---|---|---|
+| `EMAIL_SMTP_HOST` | `localhost` | `smtp.resend.com` | `mailpit` |
+| `EMAIL_SMTP_PORT` | `1025` | `465` | `1025` |
+| `EMAIL_SMTP_SSL` | `false` | `true` | `false` |
+| `EMAIL_SMTP_AUTH` | `false` | `true` | `false` |
+| `EMAIL_USERNAME` | vazio | `resend` | vazio |
+| `EMAIL_API_KEY` | vazio | Secret `switchboard` | vazio |
+| `EMAIL_FROM` | `Switchboard <onboarding@resend.dev>` | o padrão | o padrão |
+| `INVITE_FRONTEND_URL` | `http://localhost:5173` | `http://app.switchboard.io` | endereço do dashboard do ambiente |
+
+`INVITE_FRONTEND_URL` é o início do link do e-mail e precisa ser igual ao `PUBLIC_URL` do BFF do mesmo ambiente; senão, quem abre o link não consegue entrar. No cluster, os valores ficam em `k8s/common.env` e `k8s/<ambiente>.env` e vão para prod junto com a imagem.
 
 ---
 
@@ -215,6 +225,7 @@ O evento é gravado em `event_outbox` na mesma transação da mudança, e um sch
 | V5     | `V5__drop_api_tokens.sql` | Remove a tabela `api_tokens` |
 | V6     | `V6__create_applications.sql` | Tabela `applications`, com nome único entre as ativas do workspace |
 | V7     | `V7__create_event_outbox.sql` | Tabela `event_outbox`, com os eventos à espera de envio |
+| V8     | `V8__add_invited_by_to_invites.sql` | Coluna `invited_by` (nome de quem convidou) |
 
 ---
 
@@ -234,10 +245,10 @@ spring:
   kafka:
     bootstrap-servers: localhost:9094
   mail:
-    host: smtp.resend.com
-    port: 465
-    username: resend
-    password: ${RESEND_API_KEY}
+    host: ${EMAIL_SMTP_HOST:localhost}
+    port: ${EMAIL_SMTP_PORT:1025}
+    username: ${EMAIL_USERNAME:}
+    password: ${EMAIL_API_KEY:}
 
 users:
   kafka:
@@ -247,10 +258,10 @@ users:
     relay-interval: 5s
   invite:
     base-url: http://localhost:8082/users/v1
-    frontend-url: http://app.switchboard.io
+    frontend-url: ${INVITE_FRONTEND_URL:http://localhost:5173}
     expiration-hours: 72
   mail:
-    from: "Switchboard <onboarding@resend.dev>"
+    from: ${EMAIL_FROM:Switchboard <onboarding@resend.dev>}
 
 server:
   port: 8082

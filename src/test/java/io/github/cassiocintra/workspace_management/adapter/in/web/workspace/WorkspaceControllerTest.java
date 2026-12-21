@@ -70,7 +70,8 @@ class WorkspaceControllerTest {
 
     private WorkspaceMember member(String userId, WorkspaceRole role) {
         return WorkspaceMember.builder()
-                .userId(userId).role(role).joinedAt(Instant.now()).build();
+                .userId(userId).role(role).joinedAt(Instant.now())
+                .lastAccessedAt(Instant.parse("2026-12-20T12:00:00Z")).build();
     }
 
     // ── POST /workspaces ──────────────────────────────────────────────────────
@@ -117,6 +118,7 @@ class WorkspaceControllerTest {
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].userId").value("user-1"))
                 .andExpect(jsonPath("$[0].role").value("ADMIN"))
+                .andExpect(jsonPath("$[0].lastAccessedAt").value("2026-12-20T12:00:00Z"))
                 .andExpect(jsonPath("$[1].role").value("EDITOR"));
     }
 

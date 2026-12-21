@@ -13,7 +13,8 @@ public record InviteResponse(
         WorkspaceRole role,
         InviteStatus status,
         Instant expiresAt,
-        Instant createdAt
+        Instant createdAt,
+        String invitedBy
 ) {
     public static InviteResponse from(Invite invite) {
         return new InviteResponse(
@@ -22,7 +23,8 @@ public record InviteResponse(
                 invite.getRole(),
                 invite.statusAt(Instant.now()),
                 invite.getExpiresAt(),
-                invite.getCreatedAt()
+                invite.getCreatedAt(),
+                invite.getInvitedBy()
         );
     }
 }

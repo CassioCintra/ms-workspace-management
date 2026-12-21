@@ -74,6 +74,7 @@ class InviteControllerTest {
                 .status(InviteStatus.PENDING)
                 .expiresAt(Instant.now().plusSeconds(259200))
                 .createdAt(Instant.now())
+                .invitedBy("Ana Lima")
                 .build();
     }
 
@@ -130,6 +131,7 @@ class InviteControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].email").value("bob@example.com"))
                 .andExpect(jsonPath("$[0].expiresAt").exists())
+                .andExpect(jsonPath("$[0].invitedBy").value("Ana Lima"))
                 .andExpect(jsonPath("$[0].token").doesNotExist());
     }
 
