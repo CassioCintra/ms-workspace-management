@@ -128,7 +128,7 @@ public class InviteService implements InviteUseCase {
             log.warn("Duplicate invite attempt [workspaceId={}, email={}]", command.workspaceId(), command.email());
             throw InviteAlreadyPendingException.alreadyPending(command.email());
         }
-        return inviteRepository.save(pending.withRole(command.role()).renewUntil(newExpiration()));
+        return inviteRepository.save(pending.invitedAgain(command.role(), TenantContext.getUserName()).renewUntil(newExpiration()));
     }
 
     private Invite saveNewInvite(CreateInviteCommand command) {
@@ -140,6 +140,7 @@ public class InviteService implements InviteUseCase {
                 .expiresAt(newExpiration())
                 .status(InviteStatus.PENDING)
                 .createdAt(Instant.now())
+                .invitedBy(TenantContext.getUserName())
                 .build());
         inviteTokenRepository.save(command.workspaceId(), saved.getToken());
         return saved;

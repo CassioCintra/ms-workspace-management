@@ -53,6 +53,9 @@ public class InviteEntity {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    @Column(name = "invited_by")
+    private String invitedBy;
+
     public static InviteEntity from(UUID workspaceId, Invite invite) {
         return InviteEntity.builder()
                 .id(invite.getId())
@@ -63,6 +66,7 @@ public class InviteEntity {
                 .expiresAt(invite.getExpiresAt())
                 .status(invite.getStatus())
                 .createdAt(invite.getCreatedAt())
+                .invitedBy(invite.getInvitedBy())
                 .build();
     }
 
@@ -75,6 +79,7 @@ public class InviteEntity {
                 .expiresAt(expiresAt)
                 .status(status)
                 .createdAt(createdAt)
+                .invitedBy(invitedBy)
                 .build();
     }
 }

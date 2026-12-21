@@ -8,7 +8,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Getter
-@Builder
+@Builder(toBuilder = true)
 public class Invite {
 
     private UUID id;
@@ -18,6 +18,7 @@ public class Invite {
     private Instant expiresAt;
     private InviteStatus status;
     private Instant createdAt;
+    private String invitedBy;
 
     public Invite accept() {
         return with(InviteStatus.ACCEPTED, expiresAt);
@@ -31,18 +32,12 @@ public class Invite {
         return with(status, newExpiresAt);
     }
 
-    public Invite withRole(WorkspaceRole newRole) {
-        return Invite.builder()
-                .id(id).email(email).role(newRole).token(token)
-                .expiresAt(expiresAt).status(status)
-                .createdAt(createdAt).build();
+    public Invite invitedAgain(WorkspaceRole newRole, String newInvitedBy) {
+        return toBuilder().role(newRole).invitedBy(newInvitedBy).build();
     }
 
     private Invite with(InviteStatus newStatus, Instant newExpiresAt) {
-        return Invite.builder()
-                .id(id).email(email).role(role).token(token)
-                .expiresAt(newExpiresAt).status(newStatus)
-                .createdAt(createdAt).build();
+        return toBuilder().status(newStatus).expiresAt(newExpiresAt).build();
     }
 
     public InviteStatus statusAt(Instant now) {

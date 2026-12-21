@@ -10,7 +10,8 @@ public record WorkspaceMemberResponse(
         String email,
         String name,
         WorkspaceRole role,
-        Instant joinedAt
+        Instant joinedAt,
+        Instant lastAccessedAt
 ) {
     public static WorkspaceMemberResponse from(WorkspaceMember member) {
         return new WorkspaceMemberResponse(
@@ -18,7 +19,8 @@ public record WorkspaceMemberResponse(
                 member.getEmail(),
                 member.getName(),
                 member.getRole(),
-                member.getJoinedAt()
+                member.getJoinedAt(),
+                member.getLastAccessedAt()
         );
     }
 }

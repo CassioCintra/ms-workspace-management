@@ -59,6 +59,7 @@ class InviteServiceTest {
     @BeforeEach
     void setUp() {
         TenantContext.setUserId("user-1");
+        TenantContext.setUserName("Ana Lima");
     }
 
     @AfterEach
@@ -79,6 +80,7 @@ class InviteServiceTest {
         assertThat(result.getStatus()).isEqualTo(InviteStatus.PENDING);
         assertThat(result.getToken()).isNotBlank();
         assertThat(result.getExpiresAt()).isAfter(Instant.now());
+        assertThat(result.getInvitedBy()).isEqualTo("Ana Lima");
 
         verify(emailPort).sendInvite(any(Invite.class), eq("Acme"), any());
         verify(eventPublisher).publish(InviteAction.INVITED, result, workspaceId, "user-1");
@@ -112,7 +114,8 @@ class InviteServiceTest {
     private Invite invite(InviteStatus status, Instant expiresAt) {
         return Invite.builder()
                 .id(UUID.randomUUID()).email("bob@example.com").role(WorkspaceRole.EDITOR)
-                .token("token-1").status(status).expiresAt(expiresAt).createdAt(Instant.now()).build();
+                .token("token-1").status(status).expiresAt(expiresAt).createdAt(Instant.now())
+                .invitedBy("Leo Guedes").build();
     }
 
     @Test
@@ -134,6 +137,7 @@ class InviteServiceTest {
 
         assertThat(result.getId()).isEqualTo(expired.getId());
         assertThat(result.getToken()).isEqualTo("token-1");
+        assertThat(result.getInvitedBy()).isEqualTo("Leo Guedes");
         assertThat(result.getStatus()).isEqualTo(InviteStatus.PENDING);
         assertThat(result.getExpiresAt()).isAfter(Instant.now().plusSeconds(71 * 3600));
         verify(emailPort).sendInvite(eq(result), eq("Acme"), any());
@@ -189,6 +193,7 @@ class InviteServiceTest {
 
         assertThat(result.getId()).isEqualTo(expired.getId());
         assertThat(result.getRole()).isEqualTo(WorkspaceRole.VIEWER);
+        assertThat(result.getInvitedBy()).isEqualTo("Ana Lima");
         assertThat(result.getExpiresAt()).isAfter(Instant.now().plusSeconds(71 * 3600));
         verify(emailPort).sendInvite(eq(result), eq("Acme"), any());
         verify(eventPublisher).publish(InviteAction.INVITED, result, workspaceId, "user-1");

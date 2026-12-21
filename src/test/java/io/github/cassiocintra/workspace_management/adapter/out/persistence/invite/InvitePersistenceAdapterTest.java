@@ -62,6 +62,7 @@ class InvitePersistenceAdapterTest {
                 .expiresAt(Instant.now().plusSeconds(259200))
                 .status(InviteStatus.PENDING)
                 .createdAt(Instant.now())
+                .invitedBy("Ana Lima")
                 .build();
     }
 
@@ -76,6 +77,7 @@ class InvitePersistenceAdapterTest {
         assertThat(found.get().getEmail()).isEqualTo("bob@example.com");
         assertThat(found.get().getRole()).isEqualTo(WorkspaceRole.EDITOR);
         assertThat(found.get().getStatus()).isEqualTo(InviteStatus.PENDING);
+        assertThat(found.get().getInvitedBy()).isEqualTo("Ana Lima");
     }
 
     @Test
