@@ -39,7 +39,7 @@ public class InviteController {
         log.info("Creating invite [workspaceId={}, role={}]", id, request.role());
         InviteResponse response = InviteResponse.from(inviteUseCase.createInvite(
                 new InviteUseCase.CreateInviteCommand(id, request.email(), request.role())));
-        log.info("Invite created [inviteId={}, workspaceId={}]", response.id(), id);
+        log.info("Invite created [inviteId={}, workspaceId={}, emailStatus={}]", response.id(), id, response.emailStatus());
         return response;
     }
 

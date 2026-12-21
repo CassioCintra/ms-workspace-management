@@ -6,7 +6,7 @@ public class InviteAlreadyPendingException extends RuntimeException {
         super(message);
     }
 
-    public static InviteAlreadyPendingException alreadyPending(String email) {
-        return new InviteAlreadyPendingException("Pending invite already exists for: " + email);
+    public static InviteAlreadyPendingException alreadyPending() {
+        return new InviteAlreadyPendingException("A pending invite already exists for this e-mail");
     }
 }

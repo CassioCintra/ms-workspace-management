@@ -70,7 +70,7 @@ Todas as tabelas vivem no schema `public`. O isolamento por workspace é feito v
 
 | Schema   | Tabelas                                                                     |
 |----------|-----------------------------------------------------------------------------|
-| `public` | `workspaces`, `workspace_members`, `invites`, `invite_tokens`, `applications` |
+| `public` | `workspaces`, `workspace_members`, `invites`, `invite_tokens`, `invite_emails`, `applications` |
 
 ### Como o contexto de workspace funciona
 
@@ -102,7 +102,7 @@ Adapters de persistência           workspaceId = TenantContext.getWorkspaceId()
 TenantExtractorFilter (finally)    TenantContext.clear()
 ```
 
-`POST /workspaces` (criação) é excluído do `WorkspaceMembershipFilter` — o usuário ainda não é membro. Rotas de convite sem workspace no path (`/invites/accept`, `/invites/{token}/info`) resolvem o workspace via lookup no `invite_tokens`.
+`POST /workspaces` (criação) é excluído do `WorkspaceMembershipFilter` — o usuário ainda não é membro. Rotas de convite sem workspace no path (`/invites/accept`, `/invites/info`) resolvem o workspace via lookup no `invite_tokens`.
 
 ---
 
@@ -126,8 +126,8 @@ Base path: `/users/v1`
 | Método  | Rota                       | Descrição                             | Auth        |
 |---------|----------------------------|---------------------------------------|-------------|
 | `POST`  | `/workspaces/{id}/invites` | Convida por e-mail                    | JWT (admin) |
-| `GET`   | `/workspaces/{id}/invites` | Lista convites pendentes, inclusive vencidos | JWT (admin) |
-| `POST`  | `/workspaces/{id}/invites/{inviteId}/resend` | Reenvia o e-mail e renova a validade (72 h, mesmo link) | JWT (admin) |
+| `GET`   | `/workspaces/{id}/invites` | Lista convites pendentes, inclusive vencidos, com a situação do e-mail | JWT (admin) |
+| `POST`  | `/workspaces/{id}/invites/{inviteId}/resend` | Põe o e-mail de volta na fila e renova a validade (72 h, mesmo link) | JWT (admin) |
 | `DELETE` | `/workspaces/{id}/invites/{inviteId}` | Revoga o convite e invalida o link | JWT (admin) |
 
 ### Aplicações
@@ -140,8 +140,11 @@ Base path: `/users/v1`
 | `DELETE` | `/workspaces/{id}/applications/{applicationId}` | Revoga a credencial e mantém o registro | JWT (admin) |
 
 A criação garante o acesso de leitura no `ms-feature-flags-management` (`FEATURE_FLAGS_URL`) e cria o client no `ms-auth` (`MS_AUTH_URL`), com a credencial `MS_AUTH_CLIENT_ID`/`MS_AUTH_CLIENT_SECRET` e o escopo `applications:manage`. Se um deles falhar, a resposta é 503 e o cadastro é desfeito. Depois de revogada, a aplicação não obtém novos tokens, mas um acesso já aberto ao Consul pode durar até cerca de 20 min.
-| `GET`   | `/invites/{token}/info`    | Retorna metadados do convite          | público     |
-| `POST`  | `/invites/accept`          | Aceita o convite e entra no workspace | JWT         |
+
+| Método | Rota | Descrição | Auth |
+|--------|------|-----------|------|
+| `POST`  | `/invites/info`            | Retorna o convite (e-mail, workspace, papel, validade, situação e quem convidou); o token vai no corpo | público     |
+| `POST`  | `/invites/accept`          | Aceita o convite e entra no workspace; responde `{"workspaceId": "..."}` | JWT         |
 
 ### RBAC
 
@@ -163,13 +166,14 @@ Fluxo completo:
 
 1. **Admin envia convite** → `POST /workspaces/{id}/invites`
    - Token UUID gerado, salvo em `invites` e `invite_tokens`
-   - E-mail HTML enviado via Resend com link para o frontend: `{frontend-url}/invites/{token}`
+   - O e-mail entra na fila na mesma transação e sai em segundo plano (veja [E-mail de convite](#e-mail-de-convite)); o convite vale mesmo antes do envio
+   - E-mail HTML com link para o frontend: `{frontend-url}/invites#{token}`. O token vai depois do `#`, que o navegador não envia ao servidor, então ele não aparece nos logs de acesso
    - Evento `INVITED` gravado para envio ao tópico `user.invited`
    - Convite expira em **72 horas**. Vencido, aparece como `EXPIRED` nas respostas: o status é calculado na leitura, e o banco mantém `PENDING`
    - Convidar de novo um e-mail com convite vencido renova o convite (novo papel, mesmo link); com convite ainda válido, recebe `409`
 
-2. **Convidado abre o link** → `GET /invites/{token}/info` (público)
-   - Frontend exibe workspace, papel e expiração
+2. **Convidado abre o link** → `POST /invites/info` com `{"token": "..."}` (público)
+   - Frontend exibe quem convidou, workspace, papel e expiração
 
 3. **Convidado se registra/autentica** no ms-auth via `POST /auth/register` (público) ou tela de login
 
@@ -194,7 +198,22 @@ Template HTML responsivo em `src/main/resources/templates/email/invite.html`. O 
 | `EMAIL_FROM` | `Switchboard <onboarding@resend.dev>` | o padrão | o padrão |
 | `INVITE_FRONTEND_URL` | `http://localhost:5173` | `http://app.switchboard.io` | endereço do dashboard do ambiente |
 
-`INVITE_FRONTEND_URL` é o início do link do e-mail e precisa ser igual ao `PUBLIC_URL` do BFF do mesmo ambiente; senão, quem abre o link não consegue entrar. No cluster, os valores ficam em `k8s/common.env` e `k8s/<ambiente>.env` e vão para prod junto com a imagem.
+| `EMAIL_QUEUE_INTERVAL` | `5s` | o padrão | o padrão |
+
+### Fila de envio
+
+Convidar ou reenviar grava o pedido de envio em `invite_emails`, na mesma transação do convite; a resposta volta sem esperar o provedor. Um schedule (`EMAIL_QUEUE_INTERVAL`) pega até 5 envios vencidos com `SELECT … FOR UPDATE SKIP LOCKED`, então várias réplicas nunca mandam o mesmo e-mail. Cada conversa com o provedor tem limite de 10 s, para um provedor travado não prender a fila.
+
+| Resultado do envio | O que acontece |
+|---|---|
+| Aceito pelo provedor | `SENT` |
+| Recusa definitiva (SMTP `5xx`, como endereço recusado) | `FAILED` na hora, com `emailFailure` `REJECTED` |
+| Falha passageira (SMTP `4xx`, sem conexão) | Tenta de novo depois de 1 min, 5 min, 15 min e 1 h; na 5ª falha, `FAILED` com `UNAVAILABLE` |
+| Convite revogado, aceito ou vencido antes do envio | O pedido sai da fila sem enviar |
+
+`GET /workspaces/{id}/invites` traz `emailStatus` (`SENDING`, `SENT` ou `FAILED`) e `emailFailure`. Reenviar põe o e-mail de volta na fila e zera as tentativas. Convites criados antes da fila aparecem como `SENT`. Os logs de envio levam só o `inviteId`, nunca o endereço.
+
+`INVITE_FRONTEND_URL` é o início do link do e-mail e precisa ser igual ao `PUBLIC_URL` do BFF do mesmo ambiente; senão, quem abre o link não consegue entrar. No cluster, os valores ficam em `k8s/common.env` e `k8s/<ambiente>.env`. Para mudar só um valor, faça o merge na `main` com um commit `chore` (não gera versão) e rode o job `deploy` do Jenkins com o serviço e a versão em branco. Todo deploy, automático ou manual, usa as variáveis da `main` daquele momento.
 
 ---
 
@@ -226,6 +245,7 @@ O evento é gravado em `event_outbox` na mesma transação da mudança, e um sch
 | V6     | `V6__create_applications.sql` | Tabela `applications`, com nome único entre as ativas do workspace |
 | V7     | `V7__create_event_outbox.sql` | Tabela `event_outbox`, com os eventos à espera de envio |
 | V8     | `V8__add_invited_by_to_invites.sql` | Coluna `invited_by` (nome de quem convidou) |
+| V9     | `V9__create_invite_emails.sql` | Tabela `invite_emails`, a fila de envio dos e-mails de convite |
 
 ---
 
@@ -262,6 +282,7 @@ users:
     expiration-hours: 72
   mail:
     from: ${EMAIL_FROM:Switchboard <onboarding@resend.dev>}
+    queue-interval: ${EMAIL_QUEUE_INTERVAL:5s}
 
 server:
   port: 8082

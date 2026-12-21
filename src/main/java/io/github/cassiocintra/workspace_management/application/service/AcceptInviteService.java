@@ -45,7 +45,7 @@ public class AcceptInviteService implements AcceptInviteUseCase {
 
     @Override
     @Transactional
-    public void acceptInvite(AcceptInviteCommand command) {
+    public UUID acceptInvite(AcceptInviteCommand command) {
         log.debug("Accepting invite [userId={}]", TenantContext.getUserId());
 
         UUID workspaceId = getWorkspaceId(command);
@@ -74,12 +74,13 @@ public class AcceptInviteService implements AcceptInviteUseCase {
 
         log.debug("Member added from the invite [userId={}, workspaceId={}, role={}]",
                 TenantContext.getUserId(), workspaceId, invite.getRole());
+        return workspaceId;
     }
 
     private static @Nullable String getJwtEmail(Invite invite) {
         String jwtEmail = TenantContext.getUserEmail();
         if (jwtEmail != null && !jwtEmail.equalsIgnoreCase(invite.getEmail())) {
-            log.warn("Email mismatch on invite accept [jwtEmail={}, inviteEmail={}]", jwtEmail, invite.getEmail());
+            log.warn("Email mismatch on invite accept [inviteId={}, userId={}]", invite.getId(), TenantContext.getUserId());
             throw InviteEmailMismatchException.mismatch();
         }
         return jwtEmail;
