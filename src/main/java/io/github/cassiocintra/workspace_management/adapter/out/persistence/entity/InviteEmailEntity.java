@@ -50,6 +50,8 @@ public class InviteEmailEntity {
     @Column(name = "next_attempt_at", nullable = false)
     private Instant nextAttemptAt;
 
+    private String correlator;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -62,6 +64,7 @@ public class InviteEmailEntity {
                 .failure(email.getFailure())
                 .attempts(email.getAttempts())
                 .nextAttemptAt(email.getNextAttemptAt())
+                .correlator(email.getCorrelator())
                 .updatedAt(Instant.now())
                 .build();
     }
@@ -75,6 +78,7 @@ public class InviteEmailEntity {
                 .failure(failure)
                 .attempts(attempts)
                 .nextAttemptAt(nextAttemptAt)
+                .correlator(correlator)
                 .build();
     }
 }

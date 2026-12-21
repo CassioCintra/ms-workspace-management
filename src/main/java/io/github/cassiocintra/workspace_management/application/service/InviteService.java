@@ -20,6 +20,7 @@ import io.github.cassiocintra.workspace_management.domain.workspace.Workspace;
 import java.util.HashMap;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -154,7 +155,8 @@ public class InviteService implements InviteUseCase {
     }
 
     private InviteEmail queueEmail(Invite invite, UUID workspaceId) {
-        var email = InviteEmail.queued(invite.getId(), workspaceId, TenantContext.getUserName(), Instant.now());
+        var email = InviteEmail.queued(invite.getId(), workspaceId, TenantContext.getUserName(), Instant.now(),
+                MDC.get("correlator"));
         emailQueue.save(email);
         log.info("Invite email queued [inviteId={}]", invite.getId());
         return email;
