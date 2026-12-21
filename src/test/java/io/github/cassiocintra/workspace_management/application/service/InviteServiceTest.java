@@ -2,7 +2,7 @@ package io.github.cassiocintra.workspace_management.application.service;
 
 import io.github.cassiocintra.workspace_management.application.TenantContext;
 import io.github.cassiocintra.workspace_management.application.port.in.InviteUseCase.CreateInviteCommand;
-import io.github.cassiocintra.workspace_management.application.port.out.EmailPort;
+import io.github.cassiocintra.workspace_management.application.port.out.InviteEmailQueue;
 import io.github.cassiocintra.workspace_management.application.port.out.EventPublisher;
 import io.github.cassiocintra.workspace_management.application.port.out.InviteRepository;
 import io.github.cassiocintra.workspace_management.application.port.out.InviteTokenRepository;
@@ -13,6 +13,9 @@ import io.github.cassiocintra.workspace_management.domain.exception.InviteNotFou
 import io.github.cassiocintra.workspace_management.domain.exception.InviteNotPendingException;
 import io.github.cassiocintra.workspace_management.domain.exception.WorkspaceNotFoundException;
 import io.github.cassiocintra.workspace_management.domain.invite.Invite;
+import io.github.cassiocintra.workspace_management.domain.invite.InviteEmail;
+import io.github.cassiocintra.workspace_management.domain.invite.InviteEmailFailure;
+import io.github.cassiocintra.workspace_management.domain.invite.InviteEmailStatus;
 import io.github.cassiocintra.workspace_management.domain.invite.InviteStatus;
 import io.github.cassiocintra.workspace_management.domain.workspace.Workspace;
 import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceRole;
@@ -43,7 +46,7 @@ class InviteServiceTest {
     @Mock private InviteTokenRepository inviteTokenRepository;
     @Mock private WorkspaceRepository workspaceRepository;
     @Mock private EventPublisher eventPublisher;
-    @Mock private EmailPort emailPort;
+    @Mock private InviteEmailQueue emailQueue;
 
     @InjectMocks
     private InviteService service;
@@ -73,7 +76,8 @@ class InviteServiceTest {
         when(inviteRepository.findByEmailAndStatus("bob@example.com", InviteStatus.PENDING)).thenReturn(Optional.empty());
         when(inviteRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        Invite result = service.createInvite(new CreateInviteCommand(workspaceId, "bob@example.com", WorkspaceRole.EDITOR));
+        var pending = service.createInvite(new CreateInviteCommand(workspaceId, "bob@example.com", WorkspaceRole.EDITOR));
+        Invite result = pending.invite();
 
         assertThat(result.getEmail()).isEqualTo("bob@example.com");
         assertThat(result.getRole()).isEqualTo(WorkspaceRole.EDITOR);
@@ -82,7 +86,12 @@ class InviteServiceTest {
         assertThat(result.getExpiresAt()).isAfter(Instant.now());
         assertThat(result.getInvitedBy()).isEqualTo("Ana Lima");
 
-        verify(emailPort).sendInvite(any(Invite.class), eq("Acme"), any());
+        assertThat(pending.email().getStatus()).isEqualTo(InviteEmailStatus.SENDING);
+        var queued = ArgumentCaptor.forClass(InviteEmail.class);
+        verify(emailQueue).save(queued.capture());
+        assertThat(queued.getValue().getInviteId()).isEqualTo(result.getId());
+        assertThat(queued.getValue().getWorkspaceId()).isEqualTo(workspaceId);
+        assertThat(queued.getValue().getInviterName()).isEqualTo("Ana Lima");
         verify(eventPublisher).publish(InviteAction.INVITED, result, workspaceId, "user-1");
     }
 
@@ -94,7 +103,7 @@ class InviteServiceTest {
                 new CreateInviteCommand(workspaceId, "bob@example.com", WorkspaceRole.VIEWER)))
                 .isInstanceOf(WorkspaceNotFoundException.class);
 
-        verifyNoInteractions(inviteRepository, emailPort, eventPublisher);
+        verifyNoInteractions(inviteRepository, emailQueue, eventPublisher);
     }
 
     @Test
@@ -108,7 +117,7 @@ class InviteServiceTest {
                 .isInstanceOf(InviteAlreadyPendingException.class);
 
         verify(inviteRepository, never()).save(any());
-        verifyNoInteractions(emailPort, eventPublisher);
+        verifyNoInteractions(emailQueue, eventPublisher);
     }
 
     private Invite invite(InviteStatus status, Instant expiresAt) {
@@ -123,7 +132,25 @@ class InviteServiceTest {
         Invite pending = invite(InviteStatus.PENDING, Instant.now().plusSeconds(60));
         when(inviteRepository.findAllByStatus(InviteStatus.PENDING)).thenReturn(List.of(pending));
 
-        assertThat(service.listPendingInvites(workspaceId)).containsExactly(pending);
+        assertThat(service.listPendingInvites(workspaceId))
+                .singleElement()
+                .satisfies(listed -> {
+                    assertThat(listed.invite()).isEqualTo(pending);
+                    assertThat(listed.email().getStatus()).isEqualTo(InviteEmailStatus.SENT);
+                });
+    }
+
+    @Test
+    void shouldListTheEmailStateOfEachInvite() {
+        Invite pending = invite(InviteStatus.PENDING, Instant.now().plusSeconds(60));
+        when(inviteRepository.findAllByStatus(InviteStatus.PENDING)).thenReturn(List.of(pending));
+        when(emailQueue.findByInviteIds(List.of(pending.getId())))
+                .thenReturn(List.of(InviteEmail.queued(pending.getId(), workspaceId, "Ana Lima", Instant.now()).rejected()));
+
+        var listed = service.listPendingInvites(workspaceId).getFirst();
+
+        assertThat(listed.email().getStatus()).isEqualTo(InviteEmailStatus.FAILED);
+        assertThat(listed.email().getFailure()).isEqualTo(InviteEmailFailure.REJECTED);
     }
 
     @Test
@@ -133,14 +160,14 @@ class InviteServiceTest {
         when(inviteRepository.findById(expired.getId())).thenReturn(Optional.of(expired));
         when(inviteRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        Invite result = service.resendInvite(workspaceId, expired.getId());
+        Invite result = service.resendInvite(workspaceId, expired.getId()).invite();
 
         assertThat(result.getId()).isEqualTo(expired.getId());
         assertThat(result.getToken()).isEqualTo("token-1");
         assertThat(result.getInvitedBy()).isEqualTo("Leo Guedes");
         assertThat(result.getStatus()).isEqualTo(InviteStatus.PENDING);
         assertThat(result.getExpiresAt()).isAfter(Instant.now().plusSeconds(71 * 3600));
-        verify(emailPort).sendInvite(eq(result), eq("Acme"), any());
+        verify(emailQueue).save(any(InviteEmail.class));
         verify(eventPublisher).publish(InviteAction.RESENT, result, workspaceId, "user-1");
     }
 
@@ -154,7 +181,7 @@ class InviteServiceTest {
                 .isInstanceOf(InviteNotPendingException.class);
 
         verify(inviteRepository, never()).save(any());
-        verifyNoInteractions(emailPort);
+        verifyNoInteractions(emailQueue);
     }
 
     @Test
@@ -168,6 +195,7 @@ class InviteServiceTest {
         verify(inviteRepository).save(captor.capture());
         assertThat(captor.getValue().getStatus()).isEqualTo(InviteStatus.REVOKED);
         verify(inviteTokenRepository).deleteByToken("token-1");
+        verify(emailQueue).delete(pending.getId());
         verify(eventPublisher).publish(InviteAction.REVOKED, captor.getValue(), workspaceId, "user-1");
     }
 
@@ -189,13 +217,13 @@ class InviteServiceTest {
         when(inviteRepository.findByEmailAndStatus("bob@example.com", InviteStatus.PENDING)).thenReturn(Optional.of(expired));
         lenient().when(inviteRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        Invite result = service.createInvite(new CreateInviteCommand(workspaceId, "bob@example.com", WorkspaceRole.VIEWER));
+        Invite result = service.createInvite(new CreateInviteCommand(workspaceId, "bob@example.com", WorkspaceRole.VIEWER)).invite();
 
         assertThat(result.getId()).isEqualTo(expired.getId());
         assertThat(result.getRole()).isEqualTo(WorkspaceRole.VIEWER);
         assertThat(result.getInvitedBy()).isEqualTo("Ana Lima");
         assertThat(result.getExpiresAt()).isAfter(Instant.now().plusSeconds(71 * 3600));
-        verify(emailPort).sendInvite(eq(result), eq("Acme"), any());
+        verify(emailQueue).save(any(InviteEmail.class));
         verify(eventPublisher).publish(InviteAction.INVITED, result, workspaceId, "user-1");
     }
 

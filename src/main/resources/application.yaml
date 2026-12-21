@@ -51,6 +51,9 @@ spring:
     properties:
       mail.smtp.auth: ${EMAIL_SMTP_AUTH:false}
       mail.smtp.ssl.enable: ${EMAIL_SMTP_SSL:false}
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
 
 services:
   ms-auth-url: ${MS_AUTH_URL:http://localhost:9000}
@@ -69,6 +72,7 @@ users:
     expiration-hours: 72
   mail:
     from: ${EMAIL_FROM:Switchboard <onboarding@resend.dev>}
+    queue-interval: ${EMAIL_QUEUE_INTERVAL:5s}
 
 logging:
   pattern:

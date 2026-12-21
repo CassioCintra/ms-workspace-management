@@ -70,7 +70,7 @@ Todas as tabelas vivem no schema `public`. O isolamento por workspace é feito v
 
 | Schema   | Tabelas                                                                     |
 |----------|-----------------------------------------------------------------------------|
-| `public` | `workspaces`, `workspace_members`, `invites`, `invite_tokens`, `applications` |
+| `public` | `workspaces`, `workspace_members`, `invites`, `invite_tokens`, `invite_emails`, `applications` |
 
 ### Como o contexto de workspace funciona
 
@@ -126,8 +126,8 @@ Base path: `/users/v1`
 | Método  | Rota                       | Descrição                             | Auth        |
 |---------|----------------------------|---------------------------------------|-------------|
 | `POST`  | `/workspaces/{id}/invites` | Convida por e-mail                    | JWT (admin) |
-| `GET`   | `/workspaces/{id}/invites` | Lista convites pendentes, inclusive vencidos | JWT (admin) |
-| `POST`  | `/workspaces/{id}/invites/{inviteId}/resend` | Reenvia o e-mail e renova a validade (72 h, mesmo link) | JWT (admin) |
+| `GET`   | `/workspaces/{id}/invites` | Lista convites pendentes, inclusive vencidos, com a situação do e-mail | JWT (admin) |
+| `POST`  | `/workspaces/{id}/invites/{inviteId}/resend` | Põe o e-mail de volta na fila e renova a validade (72 h, mesmo link) | JWT (admin) |
 | `DELETE` | `/workspaces/{id}/invites/{inviteId}` | Revoga o convite e invalida o link | JWT (admin) |
 
 ### Aplicações
@@ -166,6 +166,7 @@ Fluxo completo:
 
 1. **Admin envia convite** → `POST /workspaces/{id}/invites`
    - Token UUID gerado, salvo em `invites` e `invite_tokens`
+   - O e-mail entra na fila na mesma transação e sai em segundo plano (veja [E-mail de convite](#e-mail-de-convite)); o convite vale mesmo antes do envio
    - E-mail HTML com link para o frontend: `{frontend-url}/invites#{token}`. O token vai depois do `#`, que o navegador não envia ao servidor, então ele não aparece nos logs de acesso
    - Evento `INVITED` gravado para envio ao tópico `user.invited`
    - Convite expira em **72 horas**. Vencido, aparece como `EXPIRED` nas respostas: o status é calculado na leitura, e o banco mantém `PENDING`
@@ -196,6 +197,21 @@ Template HTML responsivo em `src/main/resources/templates/email/invite.html`. O 
 | `EMAIL_API_KEY` | vazio | Secret `switchboard` | vazio |
 | `EMAIL_FROM` | `Switchboard <onboarding@resend.dev>` | o padrão | o padrão |
 | `INVITE_FRONTEND_URL` | `http://localhost:5173` | `http://app.switchboard.io` | endereço do dashboard do ambiente |
+
+| `EMAIL_QUEUE_INTERVAL` | `5s` | o padrão | o padrão |
+
+### Fila de envio
+
+Convidar ou reenviar grava o pedido de envio em `invite_emails`, na mesma transação do convite; a resposta volta sem esperar o provedor. Um schedule (`EMAIL_QUEUE_INTERVAL`) pega até 5 envios vencidos com `SELECT … FOR UPDATE SKIP LOCKED`, então várias réplicas nunca mandam o mesmo e-mail. Cada conversa com o provedor tem limite de 10 s, para um provedor travado não prender a fila.
+
+| Resultado do envio | O que acontece |
+|---|---|
+| Aceito pelo provedor | `SENT` |
+| Recusa definitiva (SMTP `5xx`, como endereço recusado) | `FAILED` na hora, com `emailFailure` `REJECTED` |
+| Falha passageira (SMTP `4xx`, sem conexão) | Tenta de novo depois de 1 min, 5 min, 15 min e 1 h; na 5ª falha, `FAILED` com `UNAVAILABLE` |
+| Convite revogado, aceito ou vencido antes do envio | O pedido sai da fila sem enviar |
+
+`GET /workspaces/{id}/invites` traz `emailStatus` (`SENDING`, `SENT` ou `FAILED`) e `emailFailure`. Reenviar põe o e-mail de volta na fila e zera as tentativas. Convites criados antes da fila aparecem como `SENT`. Os logs de envio levam só o `inviteId`, nunca o endereço.
 
 `INVITE_FRONTEND_URL` é o início do link do e-mail e precisa ser igual ao `PUBLIC_URL` do BFF do mesmo ambiente; senão, quem abre o link não consegue entrar. No cluster, os valores ficam em `k8s/common.env` e `k8s/<ambiente>.env`. Para mudar só um valor, faça o merge na `main` com um commit `chore` (não gera versão) e rode o job `deploy` do Jenkins com o serviço e a versão em branco. Todo deploy, automático ou manual, usa as variáveis da `main` daquele momento.
 
@@ -229,6 +245,7 @@ O evento é gravado em `event_outbox` na mesma transação da mudança, e um sch
 | V6     | `V6__create_applications.sql` | Tabela `applications`, com nome único entre as ativas do workspace |
 | V7     | `V7__create_event_outbox.sql` | Tabela `event_outbox`, com os eventos à espera de envio |
 | V8     | `V8__add_invited_by_to_invites.sql` | Coluna `invited_by` (nome de quem convidou) |
+| V9     | `V9__create_invite_emails.sql` | Tabela `invite_emails`, a fila de envio dos e-mails de convite |
 
 ---
 
@@ -265,6 +282,7 @@ users:
     expiration-hours: 72
   mail:
     from: ${EMAIL_FROM:Switchboard <onboarding@resend.dev>}
+    queue-interval: ${EMAIL_QUEUE_INTERVAL:5s}
 
 server:
   port: 8082

@@ -17,7 +17,9 @@ import io.github.cassiocintra.workspace_management.adapter.in.web.filter.Workspa
 import io.github.cassiocintra.workspace_management.adapter.in.web.request.CreateInviteRequest;
 import io.github.cassiocintra.workspace_management.application.port.in.CheckWorkspaceMembershipUseCase;
 import io.github.cassiocintra.workspace_management.application.port.in.InviteUseCase;
+import io.github.cassiocintra.workspace_management.application.port.in.InviteUseCase.PendingInvite;
 import io.github.cassiocintra.workspace_management.domain.invite.Invite;
+import io.github.cassiocintra.workspace_management.domain.invite.InviteEmail;
 import io.github.cassiocintra.workspace_management.domain.invite.InviteStatus;
 import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceRole;
 import io.github.cassiocintra.workspace_management.domain.exception.InviteAlreadyPendingException;
@@ -78,10 +80,14 @@ class InviteControllerTest {
                 .build();
     }
 
+    private PendingInvite sending(Invite invite) {
+        return new PendingInvite(invite, InviteEmail.queued(invite.getId(), UUID.randomUUID(), "Ana Lima", Instant.now()));
+    }
+
     @Test
     @WithMockUser
     void shouldCreateInviteAndReturn201() throws Exception {
-        when(inviteUseCase.createInvite(any())).thenReturn(invite());
+        when(inviteUseCase.createInvite(any())).thenReturn(sending(invite()));
 
         mockMvc.perform(post("/workspaces/{id}/invites", UUID.randomUUID())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -90,7 +96,8 @@ class InviteControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.email").value("bob@example.com"))
                 .andExpect(jsonPath("$.role").value("EDITOR"))
-                .andExpect(jsonPath("$.status").value("PENDING"));
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.emailStatus").value("SENDING"));
     }
 
     @Test
@@ -111,7 +118,7 @@ class InviteControllerTest {
     @WithMockUser
     void shouldReturn409WhenPendingInviteExists() throws Exception {
         when(inviteUseCase.createInvite(any()))
-                .thenThrow(InviteAlreadyPendingException.alreadyPending("bob@example.com"));
+                .thenThrow(InviteAlreadyPendingException.alreadyPending());
 
         mockMvc.perform(post("/workspaces/{id}/invites", UUID.randomUUID())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -125,14 +132,18 @@ class InviteControllerTest {
     @WithMockUser
     void shouldListPendingInvitesWithoutExposingToken() throws Exception {
         UUID id = UUID.randomUUID();
-        when(inviteUseCase.listPendingInvites(id)).thenReturn(List.of(invite()));
+        var invite = invite();
+        when(inviteUseCase.listPendingInvites(id))
+                .thenReturn(List.of(new PendingInvite(invite, sending(invite).email().rejected())));
 
         mockMvc.perform(get("/workspaces/{id}/invites", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].email").value("bob@example.com"))
                 .andExpect(jsonPath("$[0].expiresAt").exists())
                 .andExpect(jsonPath("$[0].invitedBy").value("Ana Lima"))
-                .andExpect(jsonPath("$[0].token").doesNotExist());
+                .andExpect(jsonPath("$[0].token").doesNotExist())
+                .andExpect(jsonPath("$[0].emailStatus").value("FAILED"))
+                .andExpect(jsonPath("$[0].emailFailure").value("REJECTED"));
     }
 
     @Test
@@ -140,7 +151,7 @@ class InviteControllerTest {
     void shouldResendInviteAndReturn200() throws Exception {
         UUID id = UUID.randomUUID();
         Invite invite = invite();
-        when(inviteUseCase.resendInvite(id, invite.getId())).thenReturn(invite);
+        when(inviteUseCase.resendInvite(id, invite.getId())).thenReturn(sending(invite));
 
         mockMvc.perform(post("/workspaces/{id}/invites/{inviteId}/resend", id, invite.getId()))
                 .andExpect(status().isOk())
@@ -183,7 +194,7 @@ class InviteControllerTest {
     @WithMockUser
     void shouldListInvitePastItsExpirationAsExpired() throws Exception {
         UUID id = UUID.randomUUID();
-        when(inviteUseCase.listPendingInvites(id)).thenReturn(List.of(invite().renewUntil(Instant.now().minusSeconds(60))));
+        when(inviteUseCase.listPendingInvites(id)).thenReturn(List.of(sending(invite().renewUntil(Instant.now().minusSeconds(60)))));
 
         mockMvc.perform(get("/workspaces/{id}/invites", id))
                 .andExpect(status().isOk())

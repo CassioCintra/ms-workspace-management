@@ -1,6 +1,8 @@
 package io.github.cassiocintra.workspace_management.adapter.in.web.response;
 
-import io.github.cassiocintra.workspace_management.domain.invite.Invite;
+import io.github.cassiocintra.workspace_management.application.port.in.InviteUseCase.PendingInvite;
+import io.github.cassiocintra.workspace_management.domain.invite.InviteEmailFailure;
+import io.github.cassiocintra.workspace_management.domain.invite.InviteEmailStatus;
 import io.github.cassiocintra.workspace_management.domain.invite.InviteStatus;
 import io.github.cassiocintra.workspace_management.domain.workspace.WorkspaceRole;
 
@@ -14,9 +16,12 @@ public record InviteResponse(
         InviteStatus status,
         Instant expiresAt,
         Instant createdAt,
-        String invitedBy
+        String invitedBy,
+        InviteEmailStatus emailStatus,
+        InviteEmailFailure emailFailure
 ) {
-    public static InviteResponse from(Invite invite) {
+    public static InviteResponse from(PendingInvite pending) {
+        var invite = pending.invite();
         return new InviteResponse(
                 invite.getId(),
                 invite.getEmail(),
@@ -24,7 +29,9 @@ public record InviteResponse(
                 invite.statusAt(Instant.now()),
                 invite.getExpiresAt(),
                 invite.getCreatedAt(),
-                invite.getInvitedBy()
+                invite.getInvitedBy(),
+                pending.email().getStatus(),
+                pending.email().getFailure()
         );
     }
 }

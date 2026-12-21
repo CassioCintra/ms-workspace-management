@@ -80,7 +80,7 @@ public class AcceptInviteService implements AcceptInviteUseCase {
     private static @Nullable String getJwtEmail(Invite invite) {
         String jwtEmail = TenantContext.getUserEmail();
         if (jwtEmail != null && !jwtEmail.equalsIgnoreCase(invite.getEmail())) {
-            log.warn("Email mismatch on invite accept [jwtEmail={}, inviteEmail={}]", jwtEmail, invite.getEmail());
+            log.warn("Email mismatch on invite accept [inviteId={}, userId={}]", invite.getId(), TenantContext.getUserId());
             throw InviteEmailMismatchException.mismatch();
         }
         return jwtEmail;
