@@ -44,22 +44,13 @@ spring:
       properties:
         max.block.ms: 5000
   mail:
-    host: smtp.resend.com
-    port: 465
-    username: resend
-    password: ${RESEND_API_KEY:""}
+    host: ${EMAIL_SMTP_HOST:localhost}
+    port: ${EMAIL_SMTP_PORT:1025}
+    username: ${EMAIL_USERNAME:}
+    password: ${EMAIL_API_KEY:}
     properties:
-      mail.smtp.auth: true
-      mail.smtp.ssl.enable: true
-#  mail:
-#    host: localhost
-#    port: 1025
-#    properties:
-#      mail:
-#        smtp:
-#          auth: false
-#          starttls:
-#            enable: false
+      mail.smtp.auth: ${EMAIL_SMTP_AUTH:false}
+      mail.smtp.ssl.enable: ${EMAIL_SMTP_SSL:false}
 
 services:
   ms-auth-url: ${MS_AUTH_URL:http://localhost:9000}
@@ -74,10 +65,10 @@ users:
     relay-interval: ${KAFKA_RELAY_INTERVAL:5s}
   invite:
     base-url: http://localhost:8082/users/v1
-    frontend-url: http://app.switchboard.io
+    frontend-url: ${INVITE_FRONTEND_URL:http://localhost:5173}
     expiration-hours: 72
   mail:
-    from: "Switchboard <onboarding@resend.dev>"
+    from: ${EMAIL_FROM:Switchboard <onboarding@resend.dev>}
 
 logging:
   pattern:
