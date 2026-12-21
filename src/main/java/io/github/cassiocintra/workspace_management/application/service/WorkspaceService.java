@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -92,7 +93,7 @@ public class WorkspaceService implements WorkspaceUseCase {
         log.debug("Member persisted [workspaceId={}, userId={}, role={}]", command.workspaceId(), command.userId(), command.role());
         if (member.getRole() != command.role()) {
             eventPublisher.publish(WorkspaceAction.MEMBER_ROLE_CHANGED, command.workspaceId(), TenantContext.getUserId(),
-                    command.userId(), Map.of("previousRole", member.getRole(), "role", command.role()));
+                    command.userId(), withMemberName(member, Map.of("previousRole", member.getRole(), "role", command.role())));
         }
     }
 
@@ -104,7 +105,7 @@ public class WorkspaceService implements WorkspaceUseCase {
         workspaceMemberRepository.deleteByUserId(command.userId());
         log.debug("Member deleted [workspaceId={}, userId={}]", command.workspaceId(), command.userId());
         removed.ifPresent(member -> eventPublisher.publish(WorkspaceAction.MEMBER_REMOVED, command.workspaceId(),
-                TenantContext.getUserId(), command.userId(), Map.of("role", member.getRole())));
+                TenantContext.getUserId(), command.userId(), withMemberName(member, Map.of("role", member.getRole()))));
     }
 
     private void requireWorkspaceExists(UUID workspaceId) {
@@ -121,5 +122,12 @@ public class WorkspaceService implements WorkspaceUseCase {
     @Override
     public void registerAccess(UUID workspaceId, String userId) {
         workspaceMemberRepository.updateLastAccessedAt(workspaceId, userId, Instant.now());
+    }
+
+    private static Map<String, Object> withMemberName(WorkspaceMember member, Map<String, Object> details) {
+        if (member.getName() == null) return details;
+        var named = new HashMap<String, Object>(details);
+        named.put("memberName", member.getName());
+        return named;
     }
 }

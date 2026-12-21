@@ -57,11 +57,11 @@ class EventDeliveryTest {
     @BeforeEach
     void createWorkspace() {
         when(jwtDecoder.decode(anyString())).thenAnswer(call -> Jwt.withTokenValue(call.getArgument(0))
-                .header("alg", "none").subject(call.getArgument(0)).build());
+                .header("alg", "none").subject(call.getArgument(0)).claim("name", "Ana Lima").build());
         jdbcTemplate.update("INSERT INTO workspaces (id, name, slug, owner_id) VALUES (?, 'Test', ?, 'ana')", workspace, "test-" + workspace);
         for (var member : Map.of("ana", "ADMIN", "bob", "VIEWER").entrySet()) {
-            jdbcTemplate.update("INSERT INTO workspace_members (workspace_id, user_id, role) VALUES (?, ?, ?)",
-                    workspace, member.getKey(), member.getValue());
+            jdbcTemplate.update("INSERT INTO workspace_members (workspace_id, user_id, name, role) VALUES (?, ?, ?, ?)",
+                    workspace, member.getKey(), member.getKey().equals("bob") ? "Bob Reis" : "Ana Lima", member.getValue());
         }
     }
 
@@ -85,11 +85,13 @@ class EventDeliveryTest {
         assertThat(events).allSatisfy(event -> {
             assertThat(JsonPath.<String>read(event, "$.correlator")).isEqualTo("my-correlator");
             assertThat(JsonPath.<String>read(event, "$.actorId")).isEqualTo("ana");
+            assertThat(JsonPath.<String>read(event, "$.actorName")).isEqualTo("Ana Lima");
+            assertThat(JsonPath.<String>read(event, "$.details.memberName")).isEqualTo("Bob Reis");
             assertThat(JsonPath.<String>read(event, "$.resourceId")).isEqualTo("bob");
             assertThat(JsonPath.<String>read(event, "$.occurredAt")).isNotBlank();
         });
         assertThat(JsonPath.<Map<String, String>>read(events.getFirst(), "$.details"))
-                .isEqualTo(Map.of("previousRole", "VIEWER", "role", "EDITOR"));
+                .isEqualTo(Map.of("memberName", "Bob Reis", "previousRole", "VIEWER", "role", "EDITOR"));
         await().atMost(Duration.ofSeconds(30)).until(() -> pendingEvents() == 0);
     }
 

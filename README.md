@@ -224,7 +224,7 @@ Convidar ou reenviar grava o pedido de envio em `invite_emails`, na mesma transa
 | `user.invited`     | ms-audit      | `INVITED`, `RESENT`, `REVOKED`, `ACCEPTED`      | `inviteeEmail`, `role`  |
 | `workspace.events` | ms-audit      | `WORKSPACE_CREATED`, `MEMBER_ROLE_CHANGED`, `MEMBER_REMOVED`, `APPLICATION_CREATED`, `APPLICATION_REVOKED`, `APPLICATION_SECRET_RENEWED` | `resourceId`, `details` |
 
-Todos trazem `eventId`, `occurredAt`, `correlator`, `workspaceId` e `actorId`. O secret das aplicações nunca entra no evento.
+Todos trazem `eventId`, `occurredAt`, `correlator`, `workspaceId`, `actorId` (o UUID do `sub`) e `actorName` (o nome de quem fez a ação). Mudança de papel e remoção de membro trazem também `details.memberName`. O secret das aplicações nunca entra no evento.
 
 O evento é gravado em `event_outbox` na mesma transação da mudança, e um schedule o envia (`KAFKA_RELAY_INTERVAL`, padrão de 5s). Com o Kafka fora do ar, ele espera no banco e sai quando o Kafka voltar. Um envio pode se repetir; quem consome descarta pelo `eventId`.
 

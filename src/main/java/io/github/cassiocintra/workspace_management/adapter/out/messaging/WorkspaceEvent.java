@@ -13,6 +13,7 @@ record WorkspaceEvent(
         UUID workspaceId,
         WorkspaceAction action,
         String actorId,
+        String actorName,
         String resourceId,
         Map<String, Object> details
 ) {}
