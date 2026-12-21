@@ -88,7 +88,7 @@ public class InviteService implements InviteUseCase {
                 invite.getEmail(), workspace.getName(), invite.getRole(), invite.getStatus());
 
         return new InviteInfo(invite.getEmail(), workspace.getName(), invite.getRole(),
-                invite.getExpiresAt(), invite.statusAt(Instant.now()));
+                invite.getExpiresAt(), invite.statusAt(Instant.now()), invite.getInvitedBy());
     }
 
     @Override

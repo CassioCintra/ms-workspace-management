@@ -11,7 +11,8 @@ public record InviteInfoResponse(
         String workspaceName,
         WorkspaceRole role,
         Instant expiresAt,
-        InviteStatus status
+        InviteStatus status,
+        String invitedBy
 ) {
     public static InviteInfoResponse from(InviteInfo info) {
         return new InviteInfoResponse(
@@ -19,7 +20,8 @@ public record InviteInfoResponse(
                 info.workspaceName(),
                 info.role(),
                 info.expiresAt(),
-                info.status()
+                info.status(),
+                info.invitedBy()
         );
     }
 }

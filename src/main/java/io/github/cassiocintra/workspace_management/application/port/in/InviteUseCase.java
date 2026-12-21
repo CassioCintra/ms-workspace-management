@@ -12,7 +12,8 @@ public interface InviteUseCase {
 
     record CreateInviteCommand(UUID workspaceId, String email, WorkspaceRole role) {}
 
-    record InviteInfo(String email, String workspaceName, WorkspaceRole role, Instant expiresAt, InviteStatus status) {}
+    record InviteInfo(String email, String workspaceName, WorkspaceRole role, Instant expiresAt, InviteStatus status,
+                      String invitedBy) {}
 
     Invite createInvite(CreateInviteCommand command);
 

@@ -44,7 +44,7 @@ public class InviteMailAdapter implements EmailPort {
                     .replace("{{inviterInitials}}", initials(inviterName))
                     .replace("{{roleLabel}}", roleLabel(invite.getRole()))
                     .replace("{{expiresIn}}", expiresIn(invite.getExpiresAt()))
-                    .replace("{{acceptUrl}}", frontendUrl + "/invites/" + invite.getToken())
+                    .replace("{{acceptUrl}}", frontendUrl + "/invites#" + invite.getToken())
                     .replace("{{sdkGuideUrl}}", frontendUrl);
 
             MimeMessage message = mailSender.createMimeMessage();

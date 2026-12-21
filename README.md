@@ -102,7 +102,7 @@ Adapters de persistência           workspaceId = TenantContext.getWorkspaceId()
 TenantExtractorFilter (finally)    TenantContext.clear()
 ```
 
-`POST /workspaces` (criação) é excluído do `WorkspaceMembershipFilter` — o usuário ainda não é membro. Rotas de convite sem workspace no path (`/invites/accept`, `/invites/{token}/info`) resolvem o workspace via lookup no `invite_tokens`.
+`POST /workspaces` (criação) é excluído do `WorkspaceMembershipFilter` — o usuário ainda não é membro. Rotas de convite sem workspace no path (`/invites/accept`, `/invites/info`) resolvem o workspace via lookup no `invite_tokens`.
 
 ---
 
@@ -140,8 +140,11 @@ Base path: `/users/v1`
 | `DELETE` | `/workspaces/{id}/applications/{applicationId}` | Revoga a credencial e mantém o registro | JWT (admin) |
 
 A criação garante o acesso de leitura no `ms-feature-flags-management` (`FEATURE_FLAGS_URL`) e cria o client no `ms-auth` (`MS_AUTH_URL`), com a credencial `MS_AUTH_CLIENT_ID`/`MS_AUTH_CLIENT_SECRET` e o escopo `applications:manage`. Se um deles falhar, a resposta é 503 e o cadastro é desfeito. Depois de revogada, a aplicação não obtém novos tokens, mas um acesso já aberto ao Consul pode durar até cerca de 20 min.
-| `GET`   | `/invites/{token}/info`    | Retorna metadados do convite          | público     |
-| `POST`  | `/invites/accept`          | Aceita o convite e entra no workspace | JWT         |
+
+| Método | Rota | Descrição | Auth |
+|--------|------|-----------|------|
+| `POST`  | `/invites/info`            | Retorna o convite (e-mail, workspace, papel, validade, situação e quem convidou); o token vai no corpo | público     |
+| `POST`  | `/invites/accept`          | Aceita o convite e entra no workspace; responde `{"workspaceId": "..."}` | JWT         |
 
 ### RBAC
 
@@ -163,13 +166,13 @@ Fluxo completo:
 
 1. **Admin envia convite** → `POST /workspaces/{id}/invites`
    - Token UUID gerado, salvo em `invites` e `invite_tokens`
-   - E-mail HTML enviado via Resend com link para o frontend: `{frontend-url}/invites/{token}`
+   - E-mail HTML com link para o frontend: `{frontend-url}/invites#{token}`. O token vai depois do `#`, que o navegador não envia ao servidor, então ele não aparece nos logs de acesso
    - Evento `INVITED` gravado para envio ao tópico `user.invited`
    - Convite expira em **72 horas**. Vencido, aparece como `EXPIRED` nas respostas: o status é calculado na leitura, e o banco mantém `PENDING`
    - Convidar de novo um e-mail com convite vencido renova o convite (novo papel, mesmo link); com convite ainda válido, recebe `409`
 
-2. **Convidado abre o link** → `GET /invites/{token}/info` (público)
-   - Frontend exibe workspace, papel e expiração
+2. **Convidado abre o link** → `POST /invites/info` com `{"token": "..."}` (público)
+   - Frontend exibe quem convidou, workspace, papel e expiração
 
 3. **Convidado se registra/autentica** no ms-auth via `POST /auth/register` (público) ou tela de login
 

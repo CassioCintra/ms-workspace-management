@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
@@ -72,7 +73,7 @@ class AcceptInviteServiceTest {
         when(inviteTokenRepository.findWorkspaceIdByToken("t")).thenReturn(Optional.of(workspaceId));
         when(inviteRepository.findByToken("t")).thenReturn(Optional.of(invite));
 
-        service.acceptInvite(new AcceptInviteCommand("t"));
+        assertThat(service.acceptInvite(new AcceptInviteCommand("t"))).isEqualTo(workspaceId);
 
         verify(eventPublisher).publish(InviteAction.ACCEPTED, invite, workspaceId, "bob");
     }

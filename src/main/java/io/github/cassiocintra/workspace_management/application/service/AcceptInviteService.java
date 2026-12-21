@@ -45,7 +45,7 @@ public class AcceptInviteService implements AcceptInviteUseCase {
 
     @Override
     @Transactional
-    public void acceptInvite(AcceptInviteCommand command) {
+    public UUID acceptInvite(AcceptInviteCommand command) {
         log.debug("Accepting invite [userId={}]", TenantContext.getUserId());
 
         UUID workspaceId = getWorkspaceId(command);
@@ -74,6 +74,7 @@ public class AcceptInviteService implements AcceptInviteUseCase {
 
         log.debug("Member added from the invite [userId={}, workspaceId={}, role={}]",
                 TenantContext.getUserId(), workspaceId, invite.getRole());
+        return workspaceId;
     }
 
     private static @Nullable String getJwtEmail(Invite invite) {
