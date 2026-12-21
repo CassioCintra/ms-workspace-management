@@ -11,6 +11,7 @@ import io.github.cassiocintra.workspace_management.domain.exception.InviteEmailU
 import io.github.cassiocintra.workspace_management.domain.invite.InviteEmail;
 import io.github.cassiocintra.workspace_management.domain.invite.InviteStatus;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,7 +48,8 @@ public class InviteEmailService implements SendInviteEmailsUseCase {
 
     private void send(InviteEmail email) {
         TenantContext.setWorkspaceId(email.getWorkspaceId().toString());
-        try {
+        try (var ignored = MDC.putCloseable("correlator", email.getCorrelator())) {
+            log.info("Sending invite email [inviteId={}, attempt={}]", email.getInviteId(), email.getAttempts() + 1);
             var invite = inviteRepository.findById(email.getInviteId())
                     .filter(found -> found.statusAt(Instant.now()) == InviteStatus.PENDING);
             var workspace = workspaceRepository.findById(email.getWorkspaceId());

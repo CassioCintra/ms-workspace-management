@@ -1,5 +1,6 @@
 package io.github.cassiocintra.workspace_management.adapter.out.messaging;
 
+import io.github.cassiocintra.workspace_management.application.TenantContext;
 import io.github.cassiocintra.workspace_management.adapter.in.web.filter.CorrelatorFilter;
 import io.github.cassiocintra.workspace_management.application.port.out.EventPublisher;
 import io.github.cassiocintra.workspace_management.domain.event.InviteAction;
@@ -39,7 +40,7 @@ public class EventOutboxAdapter implements EventPublisher {
     @Transactional(propagation = Propagation.MANDATORY)
     public void publish(InviteAction action, Invite invite, UUID workspaceId, String actorId) {
         var event = new InviteEvent(UUID.randomUUID(), Instant.now(), MDC.get(CorrelatorFilter.MDC_KEY),
-                workspaceId, action, actorId, invite.getEmail(), invite.getRole());
+                workspaceId, action, actorId, TenantContext.getUserName(), invite.getEmail(), invite.getRole());
         store(inviteTopic, workspaceId, event);
         log.debug("Event stored in outbox [eventId={}, topic={}, action={}, workspaceId={}, actorId={}]",
                 event.eventId(), inviteTopic, action, workspaceId, actorId);
@@ -49,7 +50,7 @@ public class EventOutboxAdapter implements EventPublisher {
     @Transactional(propagation = Propagation.MANDATORY)
     public void publish(WorkspaceAction action, UUID workspaceId, String actorId, String resourceId, Map<String, Object> details) {
         var event = new WorkspaceEvent(UUID.randomUUID(), Instant.now(), MDC.get(CorrelatorFilter.MDC_KEY),
-                workspaceId, action, actorId, resourceId, details);
+                workspaceId, action, actorId, TenantContext.getUserName(), resourceId, details);
         store(workspaceTopic, workspaceId, event);
         log.debug("Event stored in outbox [eventId={}, topic={}, action={}, workspaceId={}, resourceId={}, actorId={}]",
                 event.eventId(), workspaceTopic, action, workspaceId, resourceId, actorId);

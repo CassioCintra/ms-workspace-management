@@ -13,6 +13,7 @@ record InviteEvent(
         UUID workspaceId,
         InviteAction action,
         String actorId,
+        String actorName,
         String inviteeEmail,
         WorkspaceRole role
 ) {}

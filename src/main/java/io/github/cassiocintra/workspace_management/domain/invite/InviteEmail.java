@@ -22,8 +22,13 @@ public class InviteEmail {
     private InviteEmailFailure failure;
     private int attempts;
     private Instant nextAttemptAt;
+    private String correlator;
 
     public static InviteEmail queued(UUID inviteId, UUID workspaceId, String inviterName, Instant now) {
+        return queued(inviteId, workspaceId, inviterName, now, null);
+    }
+
+    public static InviteEmail queued(UUID inviteId, UUID workspaceId, String inviterName, Instant now, String correlator) {
         return InviteEmail.builder()
                 .inviteId(inviteId)
                 .workspaceId(workspaceId)
@@ -31,6 +36,7 @@ public class InviteEmail {
                 .status(InviteEmailStatus.SENDING)
                 .attempts(0)
                 .nextAttemptAt(now)
+                .correlator(correlator)
                 .build();
     }
 
