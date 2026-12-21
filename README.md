@@ -194,7 +194,7 @@ Template HTML responsivo em `src/main/resources/templates/email/invite.html`. O 
 | `EMAIL_FROM` | `Switchboard <onboarding@resend.dev>` | o padrão | o padrão |
 | `INVITE_FRONTEND_URL` | `http://localhost:5173` | `http://app.switchboard.io` | endereço do dashboard do ambiente |
 
-`INVITE_FRONTEND_URL` é o início do link do e-mail e precisa ser igual ao `PUBLIC_URL` do BFF do mesmo ambiente; senão, quem abre o link não consegue entrar. No cluster, os valores ficam em `k8s/common.env` e `k8s/<ambiente>.env` e vão para prod junto com a imagem.
+`INVITE_FRONTEND_URL` é o início do link do e-mail e precisa ser igual ao `PUBLIC_URL` do BFF do mesmo ambiente; senão, quem abre o link não consegue entrar. No cluster, os valores ficam em `k8s/common.env` e `k8s/<ambiente>.env`. Para mudar só um valor, faça o merge na `main` com um commit `chore` (não gera versão) e rode o job `deploy` do Jenkins com o serviço e a versão em branco. Todo deploy, automático ou manual, usa as variáveis da `main` daquele momento.
 
 ---
 
