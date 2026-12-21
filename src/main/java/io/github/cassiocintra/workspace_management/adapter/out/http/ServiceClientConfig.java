@@ -1,5 +1,6 @@
 package io.github.cassiocintra.workspace_management.adapter.out.http;
 
+import io.micrometer.observation.ObservationRegistry;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -33,9 +34,11 @@ public class ServiceClientConfig {
     @Bean
     OAuth2AuthorizedClientManager authorizedClientManager(ClientRegistrationRepository registrations,
                                                           OAuth2AuthorizedClientService authorizedClients,
-                                                          ServicesProperties properties) {
+                                                          ServicesProperties properties,
+                                                          ObservationRegistry observationRegistry) {
         var tokenClient = new RestClientClientCredentialsTokenResponseClient();
         tokenClient.setRestClient(RestClient.builder()
+                .observationRegistry(observationRegistry)
                 .requestFactory(requestFactory(properties))
                 .configureMessageConverters(converters -> converters
                         .addCustomConverter(new FormHttpMessageConverter())
@@ -52,13 +55,15 @@ public class ServiceClientConfig {
     @Bean
     RestClient serviceRestClient(OAuth2AuthorizedClientManager authorizedClientManager,
                                  OAuth2AuthorizedClientService authorizedClients,
-                                 ServicesProperties properties) {
+                                 ServicesProperties properties,
+                                 ObservationRegistry observationRegistry) {
         var authorization = new OAuth2ClientHttpRequestInterceptor(authorizedClientManager);
         authorization.setClientRegistrationIdResolver(request -> REGISTRATION_ID);
         authorization.setPrincipalResolver(request -> SERVICE);
         authorization.setAuthorizationFailureHandler(
                 OAuth2ClientHttpRequestInterceptor.authorizationFailureHandler(authorizedClients));
         return RestClient.builder()
+                .observationRegistry(observationRegistry)
                 .requestFactory(requestFactory(properties))
                 .requestInterceptor(authorization)
                 .build();
