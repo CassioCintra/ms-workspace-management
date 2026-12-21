@@ -43,6 +43,8 @@ spring:
     producer:
       properties:
         max.block.ms: 5000
+    template:
+      observation-enabled: true
   mail:
     host: ${EMAIL_SMTP_HOST:localhost}
     port: ${EMAIL_SMTP_PORT:1025}
@@ -76,11 +78,24 @@ users:
 
 logging:
   pattern:
-    console: "%d{yyyy-MM-dd HH:mm:ss} [%X{correlator}] %-5level %logger{0} - %msg%n"
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%X{correlator}] [%X{traceId:-}] %-5level %logger{0} - %msg%n"
   level:
     io.github.cassiocintra: DEBUG
 
 management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+  tracing:
+    sampling:
+      probability: 1.0
   health:
     mail:
       enabled: false
