@@ -96,6 +96,9 @@ management:
   tracing:
     sampling:
       probability: 1.0
+  observations:
+    enable:
+      tasks.scheduled: false
   health:
     mail:
       enabled: false
